@@ -43,14 +43,14 @@ describe("Compra de casas: contrato de aislamiento y revisión",()=>{
     assert.match(detail,/image\/jpeg,image\/png,image\/webp/);
     assert.match(source("src/domain/casas/casas-client.ts"),/createSignedUrl/);
   });
-  it("flujo separado de Mesa: asesor->administrador con accesos",()=>{
+  it("módulo pausado en ambos paneles; rutas directas redirigen sin tocar Mesa",()=>{
     assert.match(advisor,/Nueva oportunidad de compra/);
     assert.match(advisor,/Todos los datos son opcionales/);
-    assert.match(nav,/href="\/admin\/casas"/);
-    assert.match(advisorIndex,/href="\/asesor\/casas"/);
-    const activeLayout=source("src/app/asesor/casas/layout.tsx");
-    assert.match(activeLayout,/\{children\}/);
-    assert.doesNotMatch(activeLayout,/Compra de casas no disponible/);
+    assert.doesNotMatch(nav,/href="\/admin\/casas"/);
+    assert.doesNotMatch(advisorIndex,/href="\/asesor\/casas"/);
+    const config = source("next.config.ts");
+    assert.match(config, /source: "\/asesor\/casas\/:path\*", destination: "\/asesor", permanent: false/);
+    assert.match(config, /source: "\/admin\/casas\/:path\*", destination: "\/admin", permanent: false/);
     assert.doesNotMatch(migration,/UPDATE\s+public\.expedientes/i);
     assert.doesNotMatch(migration,/enviar_a_mesa/i);
   });
