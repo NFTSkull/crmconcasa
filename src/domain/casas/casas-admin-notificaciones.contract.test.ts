@@ -21,15 +21,11 @@ describe("Admin: notificaciones de Compra de casas", () => {
     assert.match(sql, /REVOKE ALL ON TABLE public\.casas_admin_bandeja_vistas FROM PUBLIC, anon, authenticated/);
   });
 
-  it("badge muestra SOLO nuevas sin leer; vuelve a consultar al regresar y cada 20s", () => {
-    assert.match(tabs, /\.rpc\("casas_admin_nuevas_count"\)/);
-    assert.match(tabs, /20_000/);
-    assert.match(tabs, /visibilitychange/);
-    assert.match(tabs, /addEventListener\("focus"/);
-    assert.match(tabs, /casas nuevas sin revisar/);
-    assert.match(tabs, /nuevasCasas > 99 \? "99\+"/);
-    assert.doesNotMatch(tabs, /\.eq\("estado", "enviada"\)/);
-    assert.doesNotMatch(tabs, /pendingCasas/);
+  it("mientras el módulo está pausado, Admin no muestra el acceso ni consulta su contador", () => {
+    assert.doesNotMatch(tabs, /casas_admin_nuevas_count/);
+    assert.doesNotMatch(tabs, /nuevasCasas/);
+    assert.doesNotMatch(tabs, /href="\/admin\/casas"/);
+    assert.match(tabs, /href="\/admin\/agenda"/);
   });
 
   it("al abrir la bandeja marca solo solicitudes cargadas sin quitar pendientes", () => {
