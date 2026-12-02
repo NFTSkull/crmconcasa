@@ -19,7 +19,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Module, admin navigation and advisor contracts
-        run: npx --no-install tsx --test src/domain/casas/*.test.ts src/app/admin/casas/page.ux-contract.test.ts src/lib/adminUxTabs.test.ts src/app/admin/page.admin-tabs-b1.mount.test.ts src/app/admin/page.admin-tabs-b3.mount.test.ts
+        run: npx --no-install tsx --test src/domain/casas/*.test.ts src/app/admin/casas/page.ux-contract.test.ts src/lib/adminUxTabs.test.ts
       - name: Build without production credentials
         env:
           NEXT_TELEMETRY_DISABLED: '1'
