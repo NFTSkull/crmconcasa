@@ -1,0 +1,52 @@
+name: Validate Compra de casas pause
+on:
+  push:
+    branches: [fix/pausar-compra-casas-crm]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Module, admin navigation and advisor contracts
+        run: npx --no-install tsx --test src/domain/casas/*.test.ts src/app/admin/casas/page.ux-contract.test.ts src/lib/adminUxTabs.test.ts src/app/admin/page.admin-tabs-b1.mount.test.ts src/app/admin/page.admin-tabs-b3.mount.test.ts
+      - name: Build without production credentials
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+          NEXT_PUBLIC_USE_SUPABASE_AUTH: 'false'
+          NEXT_PUBLIC_DATA_MODE: mock
+          NEXT_PUBLIC_SUPABASE_URL: https://dummy.supabase.local
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy
+        run: npm run build
+      - name: Smoke test redirects and core routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run start -- -p 3100 > /tmp/crm-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:3100/login >/dev/null; then break; fi
+            sleep 1
+          done
+          for item in '/asesor/casas /asesor' '/asesor/casas/example /asesor' '/admin/casas /admin'; do
+            read -r path expected <<< "$item"
+            headers="$(curl -sS -D - -o /dev/null "http://127.0.0.1:3100$path")"
+            echo "$headers" | grep -E '^HTTP/[^ ]+ 307'
+            echo "$headers" | tr -d '\r' | grep -iFx "location: $expected"
+          done
+          for path in /login /asesor /admin /admin/agenda /asesor/nueva; do
+            status="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:3100$path")"
+            echo "$path $status"
+            [[ "$status" = 200 || "$status" = 307 || "$status" = 308 ]]
+          done
