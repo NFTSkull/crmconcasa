@@ -2,16 +2,23 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {test} from "node:test";
 const source=readFileSync("src/components/ssv/SsvWorkspace.tsx","utf8");
-test("new SSV intake displays the complete form without a checkbox or wizard",()=>{
- assert.doesNotMatch(source,/type="checkbox"|creating&&!consent|step===|setStep\(/);
+test("new SSV intake displays the complete form without a popup or wizard",()=>{
+ assert.doesNotMatch(source,/step===|setStep\(/);
+ const entry=source.slice(source.indexOf(" function newCase("),source.indexOf(" async function closeDetail("));
+ assert.doesNotMatch(entry,/window\.confirm/);
+ assert.match(source,/type="checkbox" checked=\{authorized\}/);
  for(const panel of ["Control del trámite","Datos generales del derechohabiente","Referencias personales","Información de cuenta HSBC","Documentos del expediente"])assert.ok(source.includes('title="'+panel+'"'),panel);
  assert.match(source,/SSV_UPLOAD_DOCUMENTS\.map\(d=>/);
  assert.match(source,/!detailOpen&&<>/);
 });
 test("first save explicitly confirms authorization; selected files remain local until save",()=>{
- assert.match(source,/function newCase\([^)]*\).*window\.confirm/);
+ assert.match(source,/function authorizeCapture\(\)/);
+ assert.match(source,/const canWrite=editable&&\(!creating\|\|authorized\)/);
+ assert.match(source,/if\(!client\|\|!profile\|\|!canWrite/);
+ assert.match(source,/if\(!canWrite\|\|!profile\|\|loading/);
  assert.match(source,/aviso de privacidad vigente firmado y autorización del titular/);
- assert.match(source,/consentimiento:true/);
+ assert.match(source,/consentimiento:authorized/);
+ assert.match(source,/sourcePrefill\.current=prefill/);
  assert.match(source,/queueFile\(d\.id,f\)/);
  const queue=source.slice(source.indexOf(" async function queueFile("),source.indexOf(" async function save("));
  assert.doesNotMatch(queue,/\.upload\(|\.insert\(/);
@@ -49,4 +56,9 @@ test("SSV opens directly, validates precalification ownership and resumes existi
  assert.match(dashboard,/aria-label="Filtrar por programa"/);
  assert.match(dashboard,/<SsvInbox/);
  assert.match(dashboard,/\/asesor\/ssv\?origen=/);
+});
+
+test("source NSS validation uses actual digit expressions",()=>{
+ assert.ok(source.includes(String.raw`const nss=exp.base.nss.replace(/\D/g,"");`));
+ assert.ok(source.includes(String.raw`if(!/^\d{11}$/.test(nss))`));
 });
