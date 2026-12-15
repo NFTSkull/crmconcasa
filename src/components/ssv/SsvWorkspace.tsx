@@ -94,21 +94,21 @@ export default function SsvWorkspace({initialMode,initialCaseId,sourceId,directE
  function newCase(prefill?:Partial<SsvForm>){if(hasChanges||saveLock.current)return false;if(!window.confirm("¿Confirmas que cuentas con el aviso de privacidad vigente firmado y autorización del titular para capturar y guardar sus datos?"))return false;setPendingDrafts({});setAutoPaused(false);setCreating(true);setSelected(null);setQueued({});setForm({...EMPTY_SSV,fecha:new Intl.DateTimeFormat("en-CA",{timeZone:"America/Monterrey",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()),asesor:profile?.full_name||profile?.email||"",...prefill});setDirty(Boolean(prefill));setNotice("");return true;}
  useEffect(()=>{
   if(admin||!directEntry||!profile||loading||entryStarted.current)return;
-  entryStarted.current=true;
-  if(initialCaseId){const row=cases.find(x=>x.id===initialCaseId);if(row)open(row);else setEntryError("Expediente no encontrado o sin acceso.");return;}
-  if(!sourceId){if(!newCase())router.replace(back);return;}
+  if(initialCaseId){entryStarted.current=true;const row=cases.find(x=>x.id===initialCaseId);if(row)open(row);else setEntryError("Expediente no encontrado o sin acceso.");return;}
+  if(!sourceId){entryStarted.current=true;if(!newCase())router.replace(back);return;}
   let active=true;
   void(async()=>{try{
     const exp=await expedientesRepo.getById(sourceId);
-    if(!active)return;
-    if(!exp||exp.base.asesorProfileId!==profile.id||exp.base.programa.trim().toLowerCase()!=="subcuenta")throw Error("La precalificación no pertenece a tu cuenta o no es de Subcuenta.");
+    if(!active||entryStarted.current)return;
+    entryStarted.current=true;
+    if(!exp||exp.base.asesorProfileId!==profile.id||exp.base.programa.trim().toLowerCase()!=="subcuenta"||exp.operativo.cicloEstado==="cancelado")throw Error("La precalificación no pertenece a tu cuenta o no es de Subcuenta.");
     const nss=exp.base.nss.replace(/\\D/g,"");
     if(!/^\\d{11}$/.test(nss))throw Error("La precalificación no contiene un NSS válido.");
     const matches=cases.filter(row=>row.datos.nss?.replace(/\\D/g,"")===nss);
     if(matches.length>1)throw Error("Hay varios expedientes SSV con este NSS. Abre el correcto desde Mis expedientes.");
     if(matches.length===1){open(matches[0]);return;}
     if(!newCase({nombre:exp.base.cliente_nombre||"",nss,celular:exp.base.telefono_cliente||"",direccion:exp.base.direccion_opcional||""}))router.replace(back);
-   }catch(e){if(active)setEntryError(e instanceof Error?e.message:"No se pudo cargar la precalificación.");}})();
+   }catch(e){if(active){entryStarted.current=true;setEntryError(e instanceof Error?e.message:"No se pudo cargar la precalificación.");}}})();
   return()=>{active=false;};
  },[admin,directEntry,profile,loading,initialCaseId,sourceId,expedientesRepo,router,back,cases]);
  async function closeDetail(){
