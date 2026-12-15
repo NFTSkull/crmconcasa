@@ -61,15 +61,15 @@ do $$begin if exists(select 1 from public.ssv_expedientes) or exists(select 1 fr
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000003',false);
 do $$begin if (select count(*) from public.ssv_expedientes)<>1 or (select count(*) from public.ssv_documentos)<>7 or (select count(*) from storage.objects)<>7 then raise exception 'admin cannot review draft files'; end if; end$$;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
-do $begin
+do $$begin
  if exists(select 1 from public.ssv_documentos where tipo='checklist') then raise exception 'PDF checklist must not be needed'; end if;
  begin
   update public.ssv_expedientes set datos=datos-'nombre',estado='en_revision';
   raise exception 'incomplete digital checklist accepted';
  exception when others then if sqlerrm<>'Faltan datos requeridos' then raise; end if; end;
-end$;
+end$$;
 update public.ssv_expedientes set estado='en_revision';
-do $begin if (select estado from public.ssv_expedientes)<>'en_revision' then raise exception 'submission failed'; end if;
+do $$begin if (select estado from public.ssv_expedientes)<>'en_revision' then raise exception 'submission failed'; end if;
  update public.ssv_expedientes set datos='{}'; if found then raise exception 'advisor modified submitted case'; end if;
 end$$;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000003',false);
