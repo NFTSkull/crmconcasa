@@ -5,21 +5,21 @@ import {ssvFormatSections} from "@/domain/ssv/ssv-format-pdf";
 import {preparedFilename,recoverPreparedDate,validFormatDate,type EditableFormat,type FormatDraft} from "@/domain/ssv/ssv-prepared";
 import type {SsvForm} from "@/domain/ssv/ssv-ui";
 
-export function SsvInlineEditor({tipo,form,editable,disabled,savedName,savedPath,onChange,onSave,onDraftChange}:{tipo:EditableFormat;form:SsvForm;editable:boolean;disabled:boolean;savedName?:string;savedPath?:string;onChange:(key:"nombre"|"comision",v:string)=>void;onSave:(tipo:EditableFormat,file:File)=>Promise<boolean>;onDraftChange:(tipo:EditableFormat,draft:FormatDraft)=>void}){
+export function SsvInlineEditor({tipo,form,editable,disabled,savedName,savedPath,pendingDraft,onChange,onSave,onDraftChange}:{tipo:EditableFormat;form:SsvForm;editable:boolean;disabled:boolean;savedName?:string;savedPath?:string;pendingDraft?:FormatDraft;onChange:(key:"nombre"|"comision",v:string)=>void;onSave:(tipo:EditableFormat,file:File)=>Promise<boolean>;onDraftChange:(tipo:EditableFormat,draft:FormatDraft)=>void}){
  const [open,setOpen]=useState(false);
- const [date,setDate]=useState(()=>recoverPreparedDate(savedName,form.fecha||new Intl.DateTimeFormat("en-CA",{timeZone:"America/Monterrey",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())));
- useEffect(()=>{if(savedName)setDate(recoverPreparedDate(savedName,form.fecha));},[savedName]);
+ const [date,setDate]=useState(()=>pendingDraft?.date??recoverPreparedDate(savedName,form.fecha||new Intl.DateTimeFormat("en-CA",{timeZone:"America/Monterrey",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())));
+ useEffect(()=>{if(pendingDraft)setDate(pendingDraft.date);else if(savedName)setDate(recoverPreparedDate(savedName,form.fecha));},[savedName,pendingDraft]);
  const [generating,setGenerating]=useState(false);
  const [error,setError]=useState("");
  const [preview,setPreview]=useState(false);
  const isLetter=tipo==="carta";
- const [consultant,setConsultant]=useState<string|null>(null);
+ const [consultant,setConsultant]=useState<string|null>(pendingDraft?.consultantName??null);
  const [loadedPath,setLoadedPath]=useState("");
  const [loadError,setLoadError]=useState("");
- const loadingName=Boolean(isLetter&&savedPath&&loadedPath!==savedPath);
- const consultantName=consultant??form.asesor;
+ const loadingName=Boolean(isLetter&&!pendingDraft&&savedPath&&loadedPath!==savedPath);
+ const consultantName=pendingDraft?.consultantName??consultant??form.asesor;
  useEffect(()=>{
-  if(!open||!isLetter||!savedPath||loadedPath===savedPath)return;
+  if(!open||!isLetter||pendingDraft||!savedPath||loadedPath===savedPath)return;
   let active=true;
   setLoadError("");
   void (async()=>{
@@ -33,7 +33,7 @@ export function SsvInlineEditor({tipo,form,editable,disabled,savedName,savedPath
    }catch{if(active){setConsultant("");setLoadError("No pudimos recuperar el nombre anterior. Escribe el nombre completo para continuar.");setLoadedPath(savedPath);}}
   })();
   return ()=>{active=false;};
- },[open,isLetter,savedPath,loadedPath]);
+ },[open,isLetter,savedPath,loadedPath,pendingDraft]);
  const valid=Boolean(form.nombre.trim()&&validFormatDate(date)&&(!isLetter||(!loadingName&&consultantName.trim()&&form.comision.trim()&&Number.isFinite(Number(form.comision))&&Number(form.comision)>=0&&Number(form.comision)<=100)));
  const prefill={form,privacyDate:date,letterDate:date,consultantName};
  const field="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100";
