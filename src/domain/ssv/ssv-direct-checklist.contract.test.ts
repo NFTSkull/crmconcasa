@@ -5,7 +5,7 @@ const source=readFileSync("src/components/ssv/SsvWorkspace.tsx","utf8");
 test("new SSV intake displays the complete form without a checkbox or wizard",()=>{
  assert.doesNotMatch(source,/type="checkbox"|creating&&!consent|step===|setStep\(/);
  for(const panel of ["Control del trámite","Datos generales del derechohabiente","Referencias personales","Información de cuenta HSBC","Documentos del expediente"])assert.ok(source.includes('title="'+panel+'"'),panel);
- assert.match(source,/SSV_DOCUMENTS\.map\(d=>/);
+ assert.match(source,/SSV_UPLOAD_DOCUMENTS\.map\(d=>/);
  assert.match(source,/!detailOpen&&<>/);
 });
 test("first save explicitly confirms authorization; selected files remain local until save",()=>{
@@ -20,6 +20,7 @@ test("first save explicitly confirms authorization; selected files remain local 
  assert.ok(save.indexOf('.from("ssv_expedientes").insert(')<save.indexOf('.from("ssv-documentos").upload('));
  assert.ok(save.indexOf('.from("ssv-documentos").upload(')<save.indexOf('.from("ssv_documentos").insert('));
  assert.ok(save.indexOf('.from("ssv_documentos").insert(')<save.indexOf("delete next[entry.tipo]"));
- assert.match(save,/pendingCount>0/);
+ assert.match(save,/REQUIRED_DOCS\.some/);
+ assert.ok(save.indexOf('.from("ssv_documentos").insert(')<save.indexOf('.update({estado:"en_revision"})'));
  assert.match(source,/beforeunload/);
 });
