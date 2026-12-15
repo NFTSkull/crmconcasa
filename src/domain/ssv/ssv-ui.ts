@@ -28,7 +28,7 @@ export const REQUIRED_DOCS = SSV_DOCUMENTS.filter(x=>x.required);
 export function docProgress(docs:SsvCase["docs"]){return REQUIRED_DOCS.filter(d=>["cargado","validado"].includes(docs[d.id]?.state??"")).length;}
 export function missingData(f:SsvForm){
  const missing:string[]=[];
- for(const [key,label] of [["fecha","Fecha de entrega"],["broker","Gerencia / Broker"],["asesor","Asesor"],["nombre","Nombre completo"],["direccion","Dirección"],["ocupacion","Ocupación"],["laboral","Situación laboral"],["referencia1","Referencia 1"],["referencia2","Referencia 2"],["cuenta","Cuenta HSBC"],["adeudo","Adeudo HSBC"],["tarjeta","Tarjeta física"]] as const) if(!f[key].trim())missing.push(label);
+ for(const [key,label] of [["fecha","Fecha de entrega"],["broker","Gerencia o responsable comercial"],["asesor","Asesor"],["nombre","Nombre completo"],["direccion","Dirección"],["ocupacion","Ocupación"],["laboral","Situación laboral"],["referencia1","Referencia 1"],["referencia2","Referencia 2"],["cuenta","Cuenta HSBC"],["adeudo","Adeudo HSBC"],["tarjeta","Tarjeta física"]] as const) if(!f[key].trim())missing.push(label);
  if(!/^\d{11}$/.test(f.nss))missing.push("NSS de 11 dígitos");
  for(const [key,label] of [["celular","Celular"],["tel1","Teléfono referencia 1"],["tel2","Teléfono referencia 2"]] as const) if(!/^\d{10}$/.test(f[key].replace(/\D/g,""))) missing.push(label+" de 10 dígitos");
  if(!f.comision.trim()||!Number.isFinite(Number(f.comision))||Number(f.comision)<0||Number(f.comision)>100)missing.push("Comisión entre 0 y 100%");
