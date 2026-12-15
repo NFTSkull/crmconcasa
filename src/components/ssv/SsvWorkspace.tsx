@@ -57,15 +57,20 @@ export default function SsvWorkspace({initialMode}:{initialMode:"asesor"|"admin"
  const enabled=process.env.NEXT_PUBLIC_SSV_PREVIEW_ENABLED==="true";
  const load=useCallback(async()=>{
   if(!client||!isSupabaseAuthEnabled()||!allowed||!enabled){setLoading(false);return;}
-  setLoading(true);setFailure("");
+  setLoading(true);setFailure("");setProfile(null);
   try{
    const auth=await client.auth.getUser();
    if(auth.error||!auth.data.user)throw Error("Sesión no válida. Vuelve a iniciar sesión.");
    const p=await client.from("profiles").select("id,organization_id,full_name,email,app_role,active").eq("id",auth.data.user.id).single();
    if(p.error||!p.data?.active||p.data.app_role!==(admin?"super_admin":"asesor"))throw Error("No tienes permiso para esta sección.");
-   const [a,b]=await Promise.all([client.from("ssv_expedientes").select("id,asesor_nombre,datos,estado,observaciones_admin,created_at,updated_at,consentimiento").order("updated_at",{ascending:false}),client.from("ssv_documentos").select("id,expediente_id,tipo,storage_path,nombre_original,mime_type,size_bytes,created_at").order("created_at",{ascending:false}).order("id",{ascending:false})]);
-   if(a.error||b.error)throw Error("No se pudo consultar el almacenamiento de SSV. Intenta actualizar.");
-   setProfile(p.data as Profile);setCases((a.data??[]) as CaseRow[]);setDocs((b.data??[]) as Doc[]);
+   const allCases:CaseRow[]=[];const allDocs:Doc[]=[];
+   for(let offset=0;;offset+=500){
+    const [a,b]=await Promise.all([client.from("ssv_expedientes").select("id,asesor_nombre,datos,estado,observaciones_admin,created_at,updated_at,consentimiento").order("updated_at",{ascending:false}).order("id",{ascending:false}).range(offset,offset+499),client.from("ssv_documentos").select("id,expediente_id,tipo,storage_path,nombre_original,mime_type,size_bytes,created_at").order("created_at",{ascending:false}).order("id",{ascending:false}).range(offset,offset+499)]);
+    if(a.error||b.error)throw Error("No se pudo consultar el almacenamiento de SSV. Intenta actualizar.");
+    allCases.push(...((a.data??[]) as CaseRow[]));allDocs.push(...((b.data??[]) as Doc[]));
+    if((a.data?.length??0)<500&&(b.data?.length??0)<500)break;
+   }
+   setProfile(p.data as Profile);setCases(allCases);setDocs(allDocs);
   }catch(e){setProfile(null);setCases([]);setDocs([]);setFailure(e instanceof Error?e.message:"Error al cargar SSV.");}
   finally{setLoading(false);}
  },[client,allowed,admin,enabled]);
@@ -85,7 +90,7 @@ export default function SsvWorkspace({initialMode}:{initialMode:"asesor"|"admin"
     if(r.error||!r.data)throw Error("No se pudo crear el expediente.");
     setSelected(r.data.id);setCreating(false);setStep(2);
    }else if(c){
-    const r=await client.from("ssv_expedientes").update(send?{datos:data,estado:"en_revision"}:{datos:data}).eq("id",c.id).eq("estado",c.estado).select("id").single();
+    const r=await client.from("ssv_expedientes").update(send?{datos:data,estado:"en_revision"}:{datos:data}).eq("id",c.id).eq("estado",c.estado).eq("updated_at",c.updated_at).select("id").single();
     if(r.error||!r.data)throw Error(send?"No se pudo enviar. Revisa requisitos y estado.":"No se guardó; actualiza el estado del expediente.");
    }
    setForm(data);setDirty(false);setNotice(send?"Expediente enviado a revisión.":"Expediente guardado.");await load();
@@ -115,7 +120,7 @@ export default function SsvWorkspace({initialMode}:{initialMode:"asesor"|"admin"
   if(state==="integrado"&&count(docs,c.id)!==8){setNotice("Faltan documentos requeridos.");return;}
   if(!window.confirm(state==="integrado"?"¿Marcar únicamente la documentación como integrada?":"¿Devolver el expediente al asesor?"))return;
   setBusy("revision");
-  try{const r=await client.from("ssv_expedientes").update({estado:state,observaciones_admin:note.trim()}).eq("id",c.id).eq("estado","en_revision").select("id").single();if(r.error||!r.data)throw Error("No se pudo actualizar la revisión.");await load();setNotice("Revisión registrada.");}catch(e){setNotice(e instanceof Error?e.message:"Error de revisión.");}finally{setBusy("");}
+  try{const r=await client.from("ssv_expedientes").update({estado:state,observaciones_admin:note.trim()}).eq("id",c.id).eq("estado","en_revision").eq("updated_at",c.updated_at).select("id").single();if(r.error||!r.data)throw Error("No se pudo actualizar la revisión.");await load();setNotice("Revisión registrada.");}catch(e){setNotice(e instanceof Error?e.message:"Error de revisión.");}finally{setBusy("");}
  }
  function field(key:keyof SsvForm,label:string,opt:{type?:string;options?:[string,string][];wide?:boolean;readOnly?:boolean}={}){
   const disabled=!editable||!!busy||Boolean(opt.readOnly);
@@ -125,6 +130,7 @@ export default function SsvWorkspace({initialMode}:{initialMode:"asesor"|"admin"
  const filtered=cases.filter(x=>(filter==="todos"||x.estado===filter)&&[x.datos.nombre,x.datos.nss,x.asesor_nombre,x.id].join(" ").toLowerCase().includes(query.toLowerCase()));
  const n=c?count(docs,c.id):0,missing=missingData(normalized(form));
  if(!enabled)return <main className="p-8"><Link href={back}>Volver al panel</Link><p>Recuperación SSV no está habilitada.</p></main>;
+ if(currentUser===undefined)return <main className="p-8">Verificando sesión…</main>;
  if(!allowed||!client||!isSupabaseAuthEnabled())return <main className="p-8"><Link href={back}>Volver al panel</Link><p>Se requiere una sesión autorizada de ConCasa.</p></main>;
  return <main className="min-h-screen bg-slate-50 pb-16 text-slate-900">
  <header className="border-b bg-white"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4"><Link href={back} className="text-sm font-semibold text-teal-800">← Volver al CRM</Link><span className="text-sm font-semibold">ConCasa / {admin?"Administración":"Asesor"}</span></div></header>
@@ -133,7 +139,7 @@ export default function SsvWorkspace({initialMode}:{initialMode:"asesor"|"admin"
  {failure&&<p role="alert" className="rounded-xl border border-red-200 bg-white p-4 text-sm text-red-800">{failure}</p>}
  <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{(Object.keys(SSV_STATUS) as CaseStatus[]).map(s=><button key={s} className={"rounded-xl border bg-white p-4 text-left "+(filter===s?"border-teal-700":"border-slate-200")} onClick={()=>setFilter(filter===s?"todos":s)}><p className="text-xs font-medium text-slate-500">{SSV_STATUS[s]}</p><p className="mt-1 text-2xl font-bold">{loading||failure?"—":cases.filter(x=>x.estado===s).length}</p></button>)}</div>
  <Panel title={admin?"Expedientes de asesores":"Mis expedientes SSV"}><div className="mb-4 flex flex-wrap gap-2"><input className={input+" mt-0 max-w-md flex-1"} placeholder="Buscar cliente, NSS, asesor o folio" aria-label="Buscar expedientes" value={query} onChange={e=>setQuery(e.target.value)}/><select className="rounded-lg border border-slate-300 bg-white px-3 text-sm" aria-label="Estado" value={filter} onChange={e=>setFilter(e.target.value)}><option value="todos">Todos los estados</option>{(Object.keys(SSV_STATUS) as CaseStatus[]).map(s=><option key={s} value={s}>{SSV_STATUS[s]}</option>)}</select></div>
- {loading?<p className="py-8 text-center text-sm">Cargando expedientes…</p>:failure?<p className="py-6 text-center text-sm">No se pudo consultar la bandeja.</p>:filtered.length===0?<div className="rounded-xl border border-dashed py-10 text-center"><p className="font-semibold">{cases.length===0?"Aún no hay expedientes":"Sin resultados"}</p><p className="mt-1 text-sm text-slate-500">{admin?"Aquí aparecerán los expedientes reales de los asesores.":"Crea tu primer expediente cuando tengas la autorización del cliente."}</p></div>:<div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="border-b text-xs text-slate-500"><tr>{["Derechohabiente","Asesor","Documentos","Estado","Actualización","Acción"].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody>{filtered.map(x=><tr key={x.id} className="border-b border-slate-100"><td className="p-2 font-semibold">{x.datos.nombre||"Sin nombre"}</td><td className="p-2">{x.asesor_nombre}</td><td className="p-2">{count(docs,x.id)}/8<div className="mt-1 h-1.5 w-20 rounded-full bg-slate-100"><div className="h-full rounded-full bg-teal-600" style={{width:count(docs,x.id)/8*100+"%"}}/></div></td><td className="p-2"><Status state={x.estado}/></td><td className="p-2 text-xs">{fmtDate(x.updated_at)}</td><td className="p-2"><button className="font-semibold text-teal-800 underline" disabled={!!busy} onClick={()=>open(x)}>{admin?"Revisar":"Abrir"}</button></td></tr>)}</tbody></table></div>}</Panel>
+ {loading?<p className="py-8 text-center text-sm">Cargando expedientes…</p>:failure?<p className="py-6 text-center text-sm">No se pudo consultar la bandeja.</p>:filtered.length===0?<div className="rounded-xl border border-dashed py-10 text-center"><p className="font-semibold">{cases.length===0?"Aún no hay expedientes":"Sin resultados"}</p><p className="mt-1 text-sm text-slate-500">{admin?"Aquí aparecerán los expedientes reales de los asesores.":"Crea tu primer expediente para comenzar la integración documental."}</p></div>:<div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="border-b text-xs text-slate-500"><tr>{["Derechohabiente","Asesor","Documentos","Estado","Actualización","Acción"].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody>{filtered.map(x=><tr key={x.id} className="border-b border-slate-100"><td className="p-2 font-semibold">{x.datos.nombre||"Sin nombre"}</td><td className="p-2">{x.asesor_nombre}</td><td className="p-2">{count(docs,x.id)}/8<div className="mt-1 h-1.5 w-20 rounded-full bg-slate-100"><div className="h-full rounded-full bg-teal-600" style={{width:count(docs,x.id)/8*100+"%"}}/></div></td><td className="p-2"><Status state={x.estado}/></td><td className="p-2 text-xs">{fmtDate(x.updated_at)}</td><td className="p-2"><button className="font-semibold text-teal-800 underline" disabled={!!busy} onClick={()=>open(x)}>{admin?"Revisar":"Abrir"}</button></td></tr>)}</tbody></table></div>}</Panel>
  {(creating||c)&&profile&&<section className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-xl font-bold">{creating?"Nuevo expediente":form.nombre}</h2>{c&&<p className="text-xs text-slate-500">Folio: {c.id}</p>}</div>{c&&<Status state={c.estado}/>}</div>
  {creating&&!consent?<Panel title="Autorización del cliente" description="Antes de capturar información, entrega el aviso de privacidad vigente y obtén el consentimiento expreso."><label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={consent} onChange={e=>setConsent(e.target.checked)}/>Confirmo que cuento con el aviso vigente firmado y autorización del titular para integrar su expediente.</label></Panel>:<>
  {c?.observaciones_admin&&<div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><strong>Observaciones de Admin:</strong> {c.observaciones_admin}</div>}
