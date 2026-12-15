@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {SSV_DOCUMENTS,SSV_UPLOAD_DOCUMENTS,REQUIRED_DOCS,EMPTY_SSV,docProgress,missingData,canSend,type SsvCase} from "./ssv-ui";
+import {SSV_DOCUMENTS,SSV_UPLOAD_DOCUMENTS,REQUIRED_DOCS,EMPTY_SSV,docProgress,missingData,missingFields,groupMissing,SSV_FIELD_GROUPS,canSend,type SsvCase} from "./ssv-ui";
 const DEMO_CASE:SsvCase = {id:"SSV-DEMO-001",status:"borrador",note:"",consent:false,form:{...EMPTY_SSV,fecha:"2026-12-15",broker:"Gerencia de demostración",asesor:"Asesor demo",nombre:"Cliente ficticio A",nss:"00000000000",celular:"0000000000",direccion:"Domicilio ficticio, Nuevo León",ocupacion:"Empleado",laboral:"activo",referencia1:"Referencia ficticia 1",tel1:"0000000000",referencia2:"Referencia ficticia 2",tel2:"0000000000",cuenta:"no",adeudo:"no",tarjeta:"no",comision:"20",saldo:"250000",fechaSaldo:"2026-12-15"},docs:{}};
 
 test("seven required uploads; checklist is digital and account information optional",()=>{
@@ -25,4 +25,16 @@ test("submission requires documents, valid fields and consent",()=>{
 test("salient financial values are optional, and a declared balance needs a date",()=>{
  assert.equal(missingData({...DEMO_CASE.form,saldo:"",fechaSaldo:""}).length,0);
  assert.ok(missingData({...DEMO_CASE.form,saldo:"200000",fechaSaldo:""}).length>0);
+});
+
+test("actionable pending fields preserve the canonical validation and cover every field group",()=>{
+ const cases=[EMPTY_SSV,{...DEMO_CASE.form,cuenta:"si",tipo:"Otra",otra:"",saldo:"250000",fechaSaldo:""}, {...DEMO_CASE.form,saldo:"-5"}];
+ for(const f of cases){
+  const issues=missingFields(f);
+  assert.deepEqual(issues.map(x=>x.label),missingData(f));
+  const total=Object.keys(SSV_FIELD_GROUPS).reduce((sum,key)=>sum+groupMissing(issues,key as keyof typeof SSV_FIELD_GROUPS),0);
+  assert.equal(total,issues.length);
+ }
+ assert.ok(missingFields({...DEMO_CASE.form,saldo:"250000",fechaSaldo:""}).some(x=>x.key==="fechaSaldo"));
+ assert.ok(missingFields({...DEMO_CASE.form,saldo:"-5"}).some(x=>x.key==="saldo"));
 });
