@@ -13,7 +13,7 @@ test("first save explicitly confirms authorization; selected files remain local 
  assert.match(source,/aviso de privacidad vigente firmado y autorización del titular/);
  assert.match(source,/consentimiento:true/);
  assert.match(source,/queueFile\(d\.id,f\)/);
- const queue=source.slice(source.indexOf(" function queueFile("),source.indexOf(" async function save("));
+ const queue=source.slice(source.indexOf(" async function queueFile("),source.indexOf(" async function save("));
  assert.doesNotMatch(queue,/\.upload\(|\.insert\(/);
  const save=source.slice(source.indexOf(" async function save("),source.indexOf(" async function download("));
  assert.ok(save.indexOf("verifyFile(")<save.indexOf('.from("ssv_expedientes").insert('));
@@ -27,7 +27,7 @@ test("first save explicitly confirms authorization; selected files remain local 
 
 test("autosave stays in draft, flushes on navigation, and never writes personal data to browser storage",()=>{
  assert.match(source,/window\.setTimeout\(\(\)=>\{void save\(false\)/);
- assert.match(source,/if\(hasChanges&&!\(await save\(\)\)\)return/);
+ assert.match(source,/if\(hasChanges&&!\(await save\(\)\)\)return false/);
  assert.match(source,/saveLock\.current=true/);
  assert.match(source,/setAutoPaused\(true\)/);
  assert.match(source,/pendingDrafts/);
