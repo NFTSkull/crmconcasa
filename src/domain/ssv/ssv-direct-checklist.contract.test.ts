@@ -62,3 +62,17 @@ test("source NSS validation uses actual digit expressions",()=>{
  assert.ok(source.includes(String.raw`const nss=exp.base.nss.replace(/\D/g,"");`));
  assert.ok(source.includes(String.raw`if(!/^\d{11}$/.test(nss))`));
 });
+
+test("UX jumps to canonical field and document IDs and retains saved draft route",()=>{
+ assert.match(source,/id=\{"ssv-field-"\+key\}/);
+ assert.match(source,/id=\{"ssv-doc-"\+d\.id\}/);
+ assert.match(source,/jumpTo\("ssv-field-"\+issue\.key\)/);
+ assert.match(source,/current instanceof HTMLDetailsElement\)current\.open=true/);
+ assert.match(source,/window\.history\.replaceState\(window\.history\.state,"","\/asesor\/ssv\?expediente="/);
+ assert.match(source,/onlyPending/);
+ assert.match(source,/<SsvPrivatePreview/);
+ const preview=readFileSync("src/components/ssv/SsvPrivatePreview.tsx","utf8");
+ assert.match(preview,/storage\.from\("ssv-documentos"\)\.download\(path\)/);
+ assert.match(preview,/URL\.revokeObjectURL\(objectUrl\)/);
+ assert.doesNotMatch(preview,/getPublicUrl|createSignedUrl/);
+});
