@@ -1,7 +1,7 @@
 import { SSV_FORMATS, type SsvFormatId } from "./ssv-formats";
 import type {SsvForm} from "./ssv-ui";
 
-export type SsvPrefill={form:Partial<SsvForm>;privacyDate?:string};
+export type SsvPrefill={form:Partial<SsvForm>;privacyDate?:string;letterDate?:string};
 const value=(v?:string)=>v?.trim().replace(/\s+/g," ").slice(0,1000)||"____________________";
 const yesNo=(v?:string)=>v==="si"?"Sí":v==="no"?"No":value(v);
 export function ssvFormatSections(id:SsvFormatId,prefill?:SsvPrefill):readonly (readonly [string,string])[]{
@@ -10,6 +10,20 @@ export function ssvFormatSections(id:SsvFormatId,prefill?:SsvPrefill):readonly (
  if(!prefill)return template.sections;
  const f=prefill.form;
  if(id==="privacidad")return template.sections.map(([heading,body])=>[heading,heading==="Consentimiento del Titular"?body.replace(/Nombre completo del cliente: _+/,()=> "Nombre completo del cliente: "+value(f.nombre)).replace(/Fecha: _+/,()=> "Fecha: "+value(prefill.privacyDate)):body] as const);
+ if(id==="carta"){
+  const date=prefill.letterDate?.trim()??"";
+  const dateParts=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const months=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  const formatted=dateParts&&months[Number(dateParts[2])-1]?Number(dateParts[3])+" de "+months[Number(dateParts[2])-1]+" de "+dateParts[1]:"____ de __________________ de 202___";
+  const commission=f.comision?.trim();
+  const commissionValue=commission&&Number.isFinite(Number(commission))&&Number(commission)>=0&&Number(commission)<=100?commission:"_____";
+  return template.sections.map(([heading,body])=>{
+   if(heading.startsWith("Carta compromiso de gestión"))return [heading,body.replace("____ de __________________ de 202___",()=>formatted)] as const;
+   if(heading==="Términos y condiciones")return [heading,body.replace("_____%",()=>commissionValue+"%")] as const;
+   if(heading==="Firmas")return [heading,body.replace("NOMBRE Y FIRMA DEL DERECHOHABIENTE","NOMBRE Y FIRMA DEL DERECHOHABIENTE\nNombre: "+value(f.nombre)).replace("NOMBRE Y FIRMA DEL CONSULTOR COMERCIAL","NOMBRE Y FIRMA DEL CONSULTOR COMERCIAL\nNombre: "+value(f.asesor))] as const;
+   return [heading,body] as const;
+  });
+ }
  if(id==="checklist")return [
  ["Control del trámite",["Fecha de entrega: "+value(f.fecha),"Gerencia o responsable comercial: "+value(f.broker),"Asesor: "+value(f.asesor),"Comisión pactada (%): "+value(f.comision)].join("\n")],
  ["Datos generales del derechohabiente",["Nombre completo: "+value(f.nombre),"NSS: "+value(f.nss),"Celular: "+value(f.celular),"Teléfono fijo: "+value(f.fijo),"Dirección: "+value(f.direccion),"Ocupación: "+value(f.ocupacion),"Situación laboral: "+value(f.laboral),"Saldo informado de SSV (MXN): "+value(f.saldo),"Fecha de consulta: "+value(f.fechaSaldo),"Información de Mi Cuenta Infonavit: opcional; sin credenciales."].join("\n")],
