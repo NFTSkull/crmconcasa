@@ -6,7 +6,9 @@ test("new SSV intake displays the complete form without a popup or wizard",()=>{
  assert.doesNotMatch(source,/step===|setStep\(/);
  const entry=source.slice(source.indexOf(" function newCase("),source.indexOf(" async function closeDetail("));
  assert.doesNotMatch(entry,/window\.confirm/);
- assert.match(source,/type="checkbox" checked=\{authorized\}/);
+ assert.doesNotMatch(source,/type="checkbox" checked=\{authorized\}/);
+ assert.match(source,/id="ssv-authorize-capture"[^>]+onClick=\{authorizeCapture\}/);
+ assert.match(source,/aria-describedby="ssv-authorization-note"/);
  for(const panel of ["Control del trámite","Datos generales del derechohabiente","Referencias personales","Información de cuenta HSBC","Documentos del expediente"])assert.ok(source.includes('title="'+panel+'"'),panel);
  assert.match(source,/SSV_UPLOAD_DOCUMENTS\.map\(d=>/);
  assert.match(source,/!detailOpen&&<>/);
