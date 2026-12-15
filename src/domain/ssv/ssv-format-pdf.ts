@@ -1,6 +1,28 @@
 import { SSV_FORMATS, type SsvFormatId } from "./ssv-formats";
+import type {SsvForm} from "./ssv-ui";
 
-export async function generateSsvDraftPdf(id:SsvFormatId):Promise<Uint8Array>{
+export type SsvPrefill={form:Partial<SsvForm>;privacyDate?:string};
+const value=(v?:string)=>v?.trim().replace(/\s+/g," ").slice(0,1000)||"____________________";
+const yesNo=(v?:string)=>v==="si"?"Sí":v==="no"?"No":value(v);
+export function ssvFormatSections(id:SsvFormatId,prefill?:SsvPrefill):readonly (readonly [string,string])[]{
+ const template=SSV_FORMATS.find(x=>x.id===id);
+ if(!template)throw Error("Formato no encontrado");
+ if(!prefill)return template.sections;
+ const f=prefill.form;
+ if(id==="privacidad")return template.sections.map(([heading,body])=>[heading,heading==="Consentimiento del Titular"?body.replace(/Nombre completo del cliente: _+/,()=> "Nombre completo del cliente: "+value(f.nombre)).replace(/Fecha: _+/,()=> "Fecha: "+value(prefill.privacyDate)):body] as const);
+ if(id==="checklist")return [
+ ["Control del trámite",["Fecha de entrega: "+value(f.fecha),"Gerencia o responsable comercial: "+value(f.broker),"Asesor: "+value(f.asesor),"Comisión pactada (%): "+value(f.comision)].join("\n")],
+ ["Datos generales del derechohabiente",["Nombre completo: "+value(f.nombre),"NSS: "+value(f.nss),"Celular: "+value(f.celular),"Teléfono fijo: "+value(f.fijo),"Dirección: "+value(f.direccion),"Ocupación: "+value(f.ocupacion),"Situación laboral: "+value(f.laboral),"Saldo informado de SSV (MXN): "+value(f.saldo),"Fecha de consulta: "+value(f.fechaSaldo),"Información de Mi Cuenta Infonavit: opcional; sin credenciales."].join("\n")],
+ ["Referencias personales",["Referencia 1: "+value(f.referencia1),"Teléfono: "+value(f.tel1),"Referencia 2: "+value(f.referencia2),"Teléfono: "+value(f.tel2)].join("\n")],
+ ["Información de cuenta HSBC",["¿Tuvo o tiene cuenta? "+yesNo(f.cuenta),"¿Tuvo o tiene adeudo? "+yesNo(f.adeudo),"¿Cuenta con tarjeta física? "+yesNo(f.tarjeta),"Tipo de cuenta: "+value(f.tipo),"Otra cuenta: "+value(f.otra)].join("\n")],
+ ["Documentos (verificar manualmente)",template.sections.find(([heading])=>heading==="Documentos")?.[1]??""],
+ ["Comentarios",value(f.comentarios)]
+ ];
+ return template.sections;
+}
+
+
+export async function generateSsvDraftPdf(id:SsvFormatId,prefill?:SsvPrefill):Promise<Uint8Array>{
  const form=SSV_FORMATS.find(f=>f.id===id);
  if(!form)throw new Error("Formato no encontrado");
    const {PDFDocument,StandardFonts,rgb}=await import("pdf-lib");
@@ -26,7 +48,9 @@ export async function generateSsvDraftPdf(id:SsvFormatId):Promise<Uint8Array>{
    function line(text:string,heading:boolean=false){
     const font=heading?bold:regular,size=heading?11:10.5;
     const maxWidth=524;
-    const words=text.split(/\s+/);
+    // Standard PDF font only supports WinAnsi. Preserve common Spanish accents and replace unsupported glyphs.
+    const safe=Array.from(text).map(ch=>{try{font.encodeText(ch);return ch;}catch{return "?";}}).join("");
+    const words=safe.split(/\s+/);
     let current="";
     const lines:string[]=[];
     for(const w of words){
@@ -42,7 +66,7 @@ export async function generateSsvDraftPdf(id:SsvFormatId):Promise<Uint8Array>{
       y-=heading?17:15;
     }
    }
-   for(const [heading,body] of form.sections){
+   for(const [heading,body] of ssvFormatSections(id,prefill)){
     line(heading,true);y-=2;
     for(const paragraph of body.split("\n"))line(paragraph);
     y-=12;
