@@ -1,7 +1,7 @@
 import { SSV_FORMATS, type SsvFormatId } from "./ssv-formats";
 import type {SsvForm} from "./ssv-ui";
 
-export type SsvPrefill={form:Partial<SsvForm>;privacyDate?:string;letterDate?:string};
+export type SsvPrefill={form:Partial<SsvForm>;privacyDate?:string;letterDate?:string;consultantName?:string};
 const value=(v?:string)=>v?.trim().replace(/\s+/g," ").slice(0,1000)||"____________________";
 const yesNo=(v?:string)=>v==="si"?"Sí":v==="no"?"No":value(v);
 export function ssvFormatSections(id:SsvFormatId,prefill?:SsvPrefill):readonly (readonly [string,string])[]{
@@ -10,7 +10,7 @@ export function ssvFormatSections(id:SsvFormatId,prefill?:SsvPrefill):readonly (
  if(!prefill)return template.sections;
  const f=prefill.form;
  if(id==="privacidad")return template.sections.map(([heading,body])=>[heading,heading==="Consentimiento del Titular"?body.replace(/Nombre completo del cliente: _+/,()=> "Nombre completo del cliente: "+value(f.nombre)).replace(/Fecha: _+/,()=> "Fecha: "+value(prefill.privacyDate)):body] as const);
- if(id==="carta")return template.sections.map(([heading,body],index)=>[heading,index===0?body.replace(/Ciudad de Monterrey, a ____ de __________________ de 202___/,()=> "Ciudad de Monterrey, a "+value(prefill.letterDate)):heading==="Términos y condiciones"?body.replace(/_____%/,()=>value(f.comision)+"%"):heading==="Firmas"?body.replace("NOMBRE Y FIRMA DEL DERECHOHABIENTE",()=> "NOMBRE: "+value(f.nombre)+" (firma pendiente)").replace("NOMBRE Y FIRMA DEL CONSULTOR COMERCIAL",()=> "CONSULTOR: "+value(f.asesor)+" (firma pendiente)"):body] as const);
+ if(id==="carta")return template.sections.map(([heading,body],index)=>[heading,index===0?body.replace(/Ciudad de Monterrey, a ____ de __________________ de 202___/,()=> "Ciudad de Monterrey, a "+value(prefill.letterDate)):heading==="Términos y condiciones"?body.replace(/_____%/,()=>value(f.comision)+"%"):heading==="Firmas"?body.replace("NOMBRE Y FIRMA DEL DERECHOHABIENTE",()=> "NOMBRE: "+value(f.nombre)+" (firma pendiente)").replace("NOMBRE Y FIRMA DEL CONSULTOR COMERCIAL",()=> "CONSULTOR: "+value(prefill.consultantName??f.asesor)+" (firma pendiente)"):body] as const);
  if(id==="checklist")return [
  ["Control del trámite",["Fecha de entrega: "+value(f.fecha),"Gerencia o responsable comercial: "+value(f.broker),"Asesor: "+value(f.asesor),"Comisión pactada (%): "+value(f.comision)].join("\n")],
  ["Datos generales del derechohabiente",["Nombre completo: "+value(f.nombre),"NSS: "+value(f.nss),"Celular: "+value(f.celular),"Teléfono fijo: "+value(f.fijo),"Dirección: "+value(f.direccion),"Ocupación: "+value(f.ocupacion),"Situación laboral: "+value(f.laboral),"Saldo informado de SSV (MXN): "+value(f.saldo),"Fecha de consulta: "+value(f.fechaSaldo),"Información de Mi Cuenta Infonavit: opcional; sin credenciales."].join("\n")],
@@ -30,6 +30,8 @@ export async function generateSsvDraftPdf(id:SsvFormatId,prefill?:SsvPrefill):Pr
    const pdf=await PDFDocument.create();
    pdf.setTitle(form.title+" - borrador de revisión interna");
    pdf.setAuthor("ConCasa");
+   // A prepared letter keeps its own editable display name, not the authenticated owner.
+   if(id==="carta"&&prefill)pdf.setSubject("ConCasa SSV consultor: "+(prefill.consultantName??prefill.form.asesor??"").trim().slice(0,250));
    const regular=await pdf.embedFont(StandardFonts.Helvetica);
    const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
    const ink=rgb(.08,.15,.23),teal=rgb(.04,.38,.37),muted=rgb(.33,.39,.45);
@@ -73,4 +75,12 @@ export async function generateSsvDraftPdf(id:SsvFormatId,prefill?:SsvPrefill):Pr
     y-=12;
    }
    return await pdf.save();
+}
+
+export async function readSsvDraftConsultant(bytes:ArrayBuffer|Uint8Array):Promise<string|null>{
+ const {PDFDocument}=await import("pdf-lib");
+ const pdf=await PDFDocument.load(bytes,{updateMetadata:false});
+ const subject=pdf.getSubject();
+ const prefix="ConCasa SSV consultor: ";
+ return subject?.startsWith(prefix)?subject.slice(prefix.length).trim().slice(0,250):null;
 }
