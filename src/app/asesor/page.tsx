@@ -1637,6 +1637,9 @@ function AsesorDashboardNormalPage({
                 className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm text-gray-900 shadow-sm placeholder:text-gray-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
             </div>
+            {process.env.NEXT_PUBLIC_SSV_PREVIEW_ENABLED === "true" && (
+              <Link href="/asesor/ssv" className="inline-flex h-9 shrink-0 items-center rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900">Recuperación SSV · Demo</Link>
+            )}
             <Link href="/asesor/nueva" className="shrink-0">
               <Button
                 variant="primary"
