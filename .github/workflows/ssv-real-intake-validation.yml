@@ -1,7 +1,7 @@
 name: SSV real intake validation
 on:
   push:
-    branches: [fix/ssv-real-document-intake, fix/ssv-direct-checklist, fix/ssv-document-guidance, fix/ssv-digital-checklist, feat/ssv-inline-form-editor, fix/ssv-consultant-editor-ux, fix/ssv-persistent-autosave]
+    branches: [fix/ssv-real-document-intake, fix/ssv-direct-checklist, fix/ssv-document-guidance, fix/ssv-digital-checklist, feat/ssv-inline-form-editor, fix/ssv-consultant-editor-ux, fix/ssv-persistent-autosave, feat/ssv-main-inbox]
   workflow_dispatch:
 permissions:
   contents: read
