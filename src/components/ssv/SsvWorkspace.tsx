@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SsvFormatLibrary } from "./SsvFormatLibrary";
 import { useMemo, useState, type ReactNode } from "react";
 import { useSessionRepo } from "@/domain/session";
 import { SSV_DOCUMENTS, REQUIRED_DOCS, SSV_STEPS, SSV_STATUS, EMPTY_SSV, DEMO_CASE, docProgress, missingData, canSend, type SsvCase, type SsvForm, type DocId, type CaseStatus } from "@/domain/ssv/ssv-ui";
@@ -55,6 +56,7 @@ export default function SsvWorkspace({initialMode}:{initialMode:"asesor"|"admin"
   <div className="mx-auto max-w-7xl space-y-5 px-4 pt-6 sm:px-6">
    <section className="rounded-2xl bg-[#103047] p-6 text-white sm:p-8"><p className="text-xs font-semibold uppercase tracking-widest text-teal-200">Módulo independiente · Recuperación SSV</p><div className="mt-3 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Subcuenta de vivienda</h1><p className="mt-2 max-w-xl text-sm leading-6 text-slate-200">Integra y revisa expedientes con un checklist claro. No implica autorización del retiro ni de su plazo.</p></div>{mode==="asesor"&&<button className="rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-[#103047]" onClick={newCase}>+ Nuevo expediente</button>}</div></section>
    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">Demostración interactiva. No introduzcas datos reales ni archivos de clientes. Las cargas, estados y envío se simulan en memoria; se reinician al recargar. Los permisos y almacenamiento reales requieren implementación y pruebas.</div>
+   <SsvFormatLibrary/>
    <div className="flex flex-wrap gap-2" aria-label="Cambiar vista de demostración">{(["asesor","admin"] as const).map(m=><button key={m} onClick={()=>{setMode(m);setShowDetail(false);setFilter("todos");setQuery("");setNotice("");}} aria-pressed={mode===m} className={mode===m?primary:secondary}>{m==="asesor"?"Vista asesor":"Vista Admin"} · demo</button>)}</div>
    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{(Object.keys(SSV_STATUS) as CaseStatus[]).map(st=><button key={st} onClick={()=>{setFilter(filter===st?"todos":st);setShowDetail(false);}} className={"rounded-xl border bg-white p-4 text-left "+(filter===st?"border-teal-600 ring-2 ring-teal-100":"border-slate-200")}><p className="text-xs font-medium text-slate-600">{SSV_STATUS[st]}</p><p className="mt-1 text-2xl font-bold tabular-nums">{mode==="admin"&&st==="borrador"?"—":cases.filter(x=>x.status===st).length}</p></button>)}</div>
    <Panel title={mode==="asesor"?"Mis expedientes SSV":"Bandeja administrativa SSV"} desc={mode==="admin"?"Solo solicitudes enviadas a revisión en esta demostración.":"Organiza solicitudes, revisa faltantes y continúa la captura."}>
