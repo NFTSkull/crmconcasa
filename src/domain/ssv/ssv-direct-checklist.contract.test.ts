@@ -78,3 +78,16 @@ test("UX jumps to canonical field and document IDs and retains saved draft route
  assert.match(preview,/URL\.revokeObjectURL\(objectUrl\)/);
  assert.doesNotMatch(preview,/getPublicUrl|createSignedUrl/);
 });
+
+test("new checklist renders its blank form before profile hydration and avoids inbox queries",()=>{
+ assert.match(source,/const freshEntry=initialMode==="asesor"&&directEntry&&!initialCaseId&&!sourceId/);
+ assert.match(source,/useState\(freshEntry\)/);
+ assert.match(source,/useRef\(freshEntry\)/);
+ assert.match(source,/\(creating\|\|c\)&&\(profile\|\|freshEntry\)/);
+ assert.match(source,/currentUser===undefined&&!freshEntry/);
+ assert.match(source,/const canWrite=editable&&\(!creating\|\|authorized\)&&Boolean\(profile\)&&allowed&&!loading/);
+ assert.match(source,/disabled=\{!profile\|\|!allowed\|\|loading\|\|!!failure\} onClick=\{authorizeCapture\}/);
+ assert.ok(source.indexOf("if(freshEntry){")<source.indexOf("const allCases:CaseRow[]"));
+ const dashboard=readFileSync("src/app/asesor/page.tsx","utf8");
+ assert.match(dashboard,/href="\/asesor\/ssv" prefetch=\{true\}/);
+});

@@ -1641,7 +1641,7 @@ function AsesorDashboardNormalPage({
               />
             </div>
             {process.env.NEXT_PUBLIC_SSV_PREVIEW_ENABLED === "true" && (
-              <Link href="/asesor/ssv" className="inline-flex h-9 shrink-0 items-center rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900">Recuperación SSV</Link>
+              <Link href="/asesor/ssv" prefetch={true} className="inline-flex h-9 shrink-0 items-center rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900">Recuperación SSV</Link>
             )}
             <Link href="/asesor/nueva" className="shrink-0">
               <Button
