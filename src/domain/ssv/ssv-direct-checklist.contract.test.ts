@@ -9,7 +9,7 @@ test("new SSV intake displays the complete form without a checkbox or wizard",()
  assert.match(source,/!detailOpen&&<>/);
 });
 test("first save explicitly confirms authorization; selected files remain local until save",()=>{
- assert.match(source,/function newCase\(\).*window\.confirm/);
+ assert.match(source,/function newCase\([^)]*\).*window\.confirm/);
  assert.match(source,/aviso de privacidad vigente firmado y autorización del titular/);
  assert.match(source,/consentimiento:true/);
  assert.match(source,/queueFile\(d\.id,f\)/);
@@ -33,4 +33,20 @@ test("autosave stays in draft, flushes on navigation, and never writes personal 
  assert.match(source,/pendingDrafts/);
  assert.doesNotMatch(source,/localStorage|sessionStorage/);
  assert.match(source,/if\(send\)\{/);
+});
+
+test("SSV opens directly, validates precalification ownership and resumes existing NSS",()=>{
+ assert.match(source,/if\(directEntry&&!detailOpen\)/);
+ assert.match(source,/exp\.base\.asesorProfileId!==profile\.id/);
+ assert.match(source,/exp\.base\.programa\.trim\(\)\.toLowerCase\(\)!=="subcuenta"/);
+ assert.match(source,/matches\.length===1\)\{open\(matches\[0\]\)/);
+ assert.match(source,/if\(directEntry\)router\.push\(back\)/);
+ const inbox=readFileSync("src/components/ssv/SsvInbox.tsx","utf8");
+ assert.match(inbox,/\.eq\("asesor_id",auth\.data\.user\.id\)/);
+ assert.match(inbox,/\/asesor\/ssv\?expediente=/);
+ assert.match(inbox,/REQUIRED_DOCS\.map/);
+ const dashboard=readFileSync("src/app/asesor/page.tsx","utf8");
+ assert.match(dashboard,/aria-label="Filtrar por programa"/);
+ assert.match(dashboard,/<SsvInbox/);
+ assert.match(dashboard,/\/asesor\/ssv\?origen=/);
 });

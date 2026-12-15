@@ -2336,6 +2336,7 @@ export default function AsesorExpedientePage() {
             <span className="font-medium text-gray-900">Programa:</span>{" "}
             {precal.programa}
           </p>
+          {process.env.NEXT_PUBLIC_SSV_PREVIEW_ENABLED==="true"&&dataSupabase&&precal.programa.trim().toLowerCase()==="subcuenta"&&!expedienteCancelado&&<Link href={"/asesor/ssv?origen="+encodeURIComponent(precal.id)} className="rounded-md bg-teal-800 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-900">Integrar recuperación SSV</Link>}
           {estadoEfectivo ? (
             <p className="w-full">
               <span className="font-medium text-gray-900">Estado actual:</span>{" "}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSessionRepo } from "@/domain/session";
 import { Button } from "@/components/ui/Button";
+import { SsvInbox } from "@/components/ssv/SsvInbox";
 import { WhatsAppPilotEntry } from "@/components/whatsapp/WhatsAppPilotEntry";
 import { Select } from "@/components/ui/Select";
 import { formatDateTimeMx } from "@/lib/filters";
@@ -1182,6 +1183,8 @@ function AsesorDashboardNormalPage({
     filteredTotalCount,
   );
   const expedientesPagina = mockPrecalList;
+  const ssvOwnView = process.env.NEXT_PUBLIC_SSV_PREVIEW_ENABLED === "true" && dataSupabase && (!canIntegrateForAny || !ownerAsesorId || ownerAsesorId === asesoresOrg.find(a=>a.email===currentUser?.email)?.id) && !precalificadorOrigenId;
+  const showSsv = ssvOwnView && (!filters.programa || filters.programa.toLowerCase()==="subcuenta") && quickFilter==="todos" && !filters.decision && !filters.resultadoReal && !filters.estatusOperativo && !filters.etapaExacta;
 
   const hasActiveFilters =
     quickFilter !== "todos" ||
@@ -1566,14 +1569,14 @@ function AsesorDashboardNormalPage({
         <div className="space-y-2">
           <div className="max-w-[10rem] rounded-md border border-gray-200 bg-white px-3 py-2 shadow-sm sm:max-w-xs">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">
-              Total
+              Total precalificaciones
             </p>
             <p className="mt-0.5 text-xl font-semibold tabular-nums text-gray-900">
               {kpis.total}
             </p>
           </div>
           <p className="text-[10px] font-medium text-gray-500">
-            Resumen de tus expedientes
+            Resumen de precalificaciones y trámites en Mesa
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="rounded-md border border-blue-200/80 bg-blue-50/40 px-3 py-2 shadow-sm">
@@ -1649,6 +1652,7 @@ function AsesorDashboardNormalPage({
               </Button>
             </Link>
           </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por programa"><span className="text-xs font-semibold text-gray-600">Programa</span>{["",...Array.from(new Set(["Mejoravit","Subcuenta",...programasUnicos]))].map(programa=><button key={programa||"todos"} type="button" aria-pressed={filters.programa===programa} onClick={()=>{updateFilters(prev=>({...prev,programa}));setQuickFilter("todos");}} className={"rounded-full border px-3 py-1.5 text-xs font-medium "+(filters.programa===programa?"border-blue-600 bg-blue-600 text-white":"border-gray-200 bg-white text-gray-700 hover:bg-gray-50")}>{programa||"Todos"}</button>)}</div>
           <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
             <Select
               id="asesor-export-programa"
@@ -1925,7 +1929,9 @@ function AsesorDashboardNormalPage({
           )}
         </div>
 
+        {showSsv&&currentUser?.email&&<SsvInbox email={currentUser.email} search={filters.buscar} from={filters.fechaDesde} to={filters.fechaHasta}/>}
         <section className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
+          {showSsv&&<h3 className="border-b border-gray-100 px-3 py-2 text-sm font-semibold text-gray-900">Precalificaciones y trámites en Mesa</h3>}
           <div className="overflow-x-auto px-2 py-1.5 sm:px-3 sm:py-2">
             {listLoading ? (
               <div className="px-4 py-8 text-center text-sm text-gray-500">
@@ -2114,6 +2120,7 @@ function AsesorDashboardNormalPage({
                           </td>
                           <td className="max-w-[100px] truncate px-2 py-1.5 text-gray-600">
                             {p.programa}
+                            {ssvOwnView&&p.programa.trim().toLowerCase()==="subcuenta"&&<Link href={"/asesor/ssv?origen="+encodeURIComponent(p.id)} className="mt-0.5 block whitespace-normal font-semibold text-teal-800 hover:underline">Integrar SSV</Link>}
                           </td>
                           <td className="max-w-[7.5rem] px-2 py-1.5 sm:max-w-none">
                             <div className="flex flex-col items-start gap-0.5">

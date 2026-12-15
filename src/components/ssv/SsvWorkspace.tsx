@@ -3,6 +3,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {useSessionRepo} from "@/domain/session";
+import {useExpedientesRepo} from "@/domain/expedientes";
 import {supabaseBrowser,isSupabaseAuthEnabled} from "@/lib/supabaseBrowser";
 import {SSV_UPLOAD_DOCUMENTS,REQUIRED_DOCS,SSV_STATUS,EMPTY_SSV,missingData,type SsvForm,type DocId,type CaseStatus} from "@/domain/ssv/ssv-ui";
 import {SsvFormatLibrary} from "./SsvFormatLibrary";
@@ -35,9 +36,12 @@ async function verifyFile(file:File,photo:boolean){
  if(photo&&png)return {ext:"png",mime:"image/png"};
  throw Error(photo?"Selecciona una fotografía JPG o PNG válida.":"Selecciona un PDF escaneado válido.");
 }
-export default function SsvWorkspace({initialMode}:{initialMode:"asesor"|"admin"}){
+export default function SsvWorkspace({initialMode,initialCaseId,sourceId,directEntry=false}:{initialMode:"asesor"|"admin";initialCaseId?:string;sourceId?:string;directEntry?:boolean}){
  const {currentUser}=useSessionRepo();
  const router=useRouter();
+ const expedientesRepo=useExpedientesRepo();
+ const entryStarted=useRef(false);
+ const [entryError,setEntryError]=useState("");
  const saveLock=useRef(false);
  const admin=initialMode==="admin",back=admin?"/admin":"/asesor";
  const [profile,setProfile]=useState<Profile|null>(null);
@@ -87,11 +91,30 @@ export default function SsvWorkspace({initialMode}:{initialMode:"asesor"|"admin"
  useEffect(()=>{void load()},[load,currentUser?.email]);
  useEffect(()=>{if(!hasChanges&&!busy)return;const guard=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};window.addEventListener("beforeunload",guard);return ()=>window.removeEventListener("beforeunload",guard);},[hasChanges,busy]);
  const open=(row:CaseRow)=>{if(hasChanges||saveLock.current)return;setSelected(row.id);setCreating(false);setForm({...EMPTY_SSV,...row.datos,asesor:row.asesor_nombre});setQueued({});setPendingDrafts({});setAutoPaused(false);setDirty(false);setNote(row.observaciones_admin);setNotice("");};
- function newCase(){if(hasChanges||saveLock.current)return;if(!window.confirm("¿Confirmas que cuentas con el aviso de privacidad vigente firmado y autorización del titular para capturar y guardar sus datos?"))return;setPendingDrafts({});setAutoPaused(false);setCreating(true);setSelected(null);setQueued({});setForm({...EMPTY_SSV,fecha:new Intl.DateTimeFormat("en-CA",{timeZone:"America/Monterrey",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()),asesor:profile?.full_name||profile?.email||""});setDirty(false);setNotice("");}
+ function newCase(prefill?:Partial<SsvForm>){if(hasChanges||saveLock.current)return false;if(!window.confirm("¿Confirmas que cuentas con el aviso de privacidad vigente firmado y autorización del titular para capturar y guardar sus datos?"))return false;setPendingDrafts({});setAutoPaused(false);setCreating(true);setSelected(null);setQueued({});setForm({...EMPTY_SSV,fecha:new Intl.DateTimeFormat("en-CA",{timeZone:"America/Monterrey",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()),asesor:profile?.full_name||profile?.email||"",...prefill});setDirty(Boolean(prefill));setNotice("");return true;}
+ useEffect(()=>{
+  if(admin||!directEntry||!profile||loading||entryStarted.current)return;
+  if(initialCaseId){entryStarted.current=true;const row=cases.find(x=>x.id===initialCaseId);if(row)open(row);else setEntryError("Expediente no encontrado o sin acceso.");return;}
+  if(!sourceId){entryStarted.current=true;if(!newCase())router.replace(back);return;}
+  let active=true;
+  void(async()=>{try{
+    const exp=await expedientesRepo.getById(sourceId);
+    if(!active||entryStarted.current)return;
+    entryStarted.current=true;
+    if(!exp||exp.base.asesorProfileId!==profile.id||exp.base.programa.trim().toLowerCase()!=="subcuenta"||exp.operativo.cicloEstado==="cancelado")throw Error("La precalificación no pertenece a tu cuenta o no es de Subcuenta.");
+    const nss=exp.base.nss.replace(/\\D/g,"");
+    if(!/^\\d{11}$/.test(nss))throw Error("La precalificación no contiene un NSS válido.");
+    const matches=cases.filter(row=>row.datos.nss?.replace(/\\D/g,"")===nss);
+    if(matches.length>1)throw Error("Hay varios expedientes SSV con este NSS. Abre el correcto desde Mis expedientes.");
+    if(matches.length===1){open(matches[0]);return;}
+    if(!newCase({nombre:exp.base.cliente_nombre||"",nss,celular:exp.base.telefono_cliente||"",direccion:exp.base.direccion_opcional||""}))router.replace(back);
+   }catch(e){if(active){entryStarted.current=true;setEntryError(e instanceof Error?e.message:"No se pudo cargar la precalificación.");}}})();
+  return()=>{active=false;};
+ },[admin,directEntry,profile,loading,initialCaseId,sourceId,expedientesRepo,router,back,cases]);
  async function closeDetail(){
   if(busy||saveLock.current)return false;
   if(hasChanges&&!(await save()))return false;
-  setSelected(null);setCreating(false);setQueued({});setPendingDrafts({});setAutoPaused(false);setDirty(false);setNotice("");return true;
+  setSelected(null);setCreating(false);setQueued({});setPendingDrafts({});setAutoPaused(false);setDirty(false);setNotice("");if(directEntry)router.push(back);return true;
  }
  async function queueFile(tipo:DocId,file:File){
   if(!editable||busy||saveLock.current||tipo==="checklist")return;
@@ -190,10 +213,11 @@ export default function SsvWorkspace({initialMode}:{initialMode:"asesor"|"admin"
  if(!enabled)return <main className="p-8"><Link href={back}>Volver al panel</Link><p>Recuperación SSV no está habilitada.</p></main>;
  if(currentUser===undefined)return <main className="p-8">Verificando sesión…</main>;
  if(!allowed||!client||!isSupabaseAuthEnabled())return <main className="p-8"><Link href={back}>Volver al panel</Link><p>Se requiere una sesión autorizada de ConCasa.</p></main>;
+ if(directEntry&&!detailOpen)return <main className="mx-auto max-w-3xl p-6"><Link href={back} className="font-semibold text-teal-800">← Mis expedientes</Link><p className="mt-4 text-sm" role={entryError||failure?"alert":"status"}>{entryError||failure||"Abriendo expediente SSV…"}</p></main>;
  return <main className="min-h-screen bg-slate-50 pb-16 text-slate-900">
  <header className="border-b bg-white"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4"><Link href={back} onClick={event=>{if(busy||saveLock.current){event.preventDefault();return;}if(hasChanges){event.preventDefault();void save().then(ok=>{if(ok)router.push(back);});}}} className="text-sm font-semibold text-teal-800">← Volver al CRM</Link><span className="text-sm font-semibold">ConCasa / {admin?"Administración":"Asesor"}</span></div></header>
  <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
- <div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-widest text-teal-800">Gestión de expedientes</p><h1 className="mt-1 text-3xl font-bold tracking-tight">Recuperación de subcuenta de vivienda</h1><p className="mt-1 text-sm text-slate-500">{admin?"Consulta los expedientes y archivos que integran los asesores.":"Integra los datos del checklist y adjunta los documentos del cliente."}</p></div><div className="flex flex-wrap gap-2"><button className={secondary} disabled={loading||!!busy} onClick={()=>{if(detailOpen){void closeDetail().then(ok=>{if(ok)void load();});}else void load();}}>Actualizar</button>{!admin&&!detailOpen&&<button className={primary} disabled={!profile||loading||!!busy} onClick={newCase}>+ Nuevo expediente</button>}{detailOpen&&<button className={secondary} disabled={!!busy} onClick={()=>void closeDetail()}>Volver a expedientes</button>}</div></div>
+ <div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-widest text-teal-800">Gestión de expedientes</p><h1 className="mt-1 text-3xl font-bold tracking-tight">Recuperación de subcuenta de vivienda</h1><p className="mt-1 text-sm text-slate-500">{admin?"Consulta los expedientes y archivos que integran los asesores.":"Integra los datos del checklist y adjunta los documentos del cliente."}</p></div><div className="flex flex-wrap gap-2">{!directEntry&&<button className={secondary} disabled={loading||!!busy} onClick={()=>{if(detailOpen){void closeDetail().then(ok=>{if(ok)void load();});}else void load();}}>Actualizar</button>}{!admin&&!detailOpen&&<button className={primary} disabled={!profile||loading||!!busy} onClick={()=>newCase()}>+ Nuevo expediente</button>}{detailOpen&&<button className={secondary} disabled={!!busy} onClick={()=>void closeDetail()}>Mis expedientes</button>}</div></div>
  {detailOpen&&notice&&<p role="status" className="rounded-lg border border-slate-200 bg-white p-3 text-sm" aria-live="polite">{notice}</p>}
  {failure&&<p role="alert" className="rounded-xl border border-red-200 bg-white p-4 text-sm text-red-800">{failure}</p>}
  {!detailOpen&&<><div className="grid grid-cols-2 gap-3 md:grid-cols-4">{(Object.keys(SSV_STATUS) as CaseStatus[]).map(s=><button key={s} className={"rounded-xl border bg-white p-4 text-left "+(filter===s?"border-teal-700":"border-slate-200")} onClick={()=>setFilter(filter===s?"todos":s)}><p className="text-xs font-medium text-slate-500">{SSV_STATUS[s]}</p><p className="mt-1 text-2xl font-bold">{loading||failure?"—":cases.filter(x=>x.estado===s).length}</p></button>)}</div>
