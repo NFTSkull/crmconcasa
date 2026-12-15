@@ -35,7 +35,7 @@ grant insert(expediente_id,tipo,storage_path,nombre_original,mime_type,size_byte
 
 create policy ssv_case_read on public.ssv_expedientes for select to authenticated using (
  exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.active and p.organization_id=ssv_expedientes.organization_id and
- ((p.app_role::text='asesor' and p.id=ssv_expedientes.asesor_id) or (p.app_role::text='super_admin' and ssv_expedientes.estado<>'borrador')))
+ ((p.app_role::text='asesor' and p.id=ssv_expedientes.asesor_id) or p.app_role::text='super_admin'))
 );
 create policy ssv_case_insert on public.ssv_expedientes for insert to authenticated with check (
  estado='borrador' and consentimiento and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.active and p.app_role::text='asesor' and p.id=ssv_expedientes.asesor_id and p.organization_id=ssv_expedientes.organization_id)
@@ -62,11 +62,7 @@ create policy ssv_storage_insert on storage.objects for insert to authenticated 
  bucket_id='ssv-documentos' and name ~ '^[0-9a-f-]{36}/(checklist|ine|afore|domicilio|validacion_ine|privacidad|carta|infonavit|evidencia)/[0-9a-f-]{36}\.(pdf|jpg|png)$'
  and exists(select 1 from public.ssv_expedientes e where e.id::text=split_part(name,'/',1) and e.asesor_id=(select auth.uid()) and e.estado in ('borrador','correccion') and e.consentimiento)
 );
--- Only failed/unregistered uploads may be removed. Registered versions remain immutable.
-create policy ssv_storage_cleanup on storage.objects for delete to authenticated using (
- bucket_id='ssv-documentos' and exists(select 1 from public.ssv_expedientes e where e.id::text=split_part(name,'/',1) and e.asesor_id=(select auth.uid()) and e.estado in ('borrador','correccion'))
- and not exists(select 1 from public.ssv_documentos d where d.storage_path=name)
-);
+-- No client deletion or overwrite of stored documents. Replacement uses a new object.
 create function public.ssv_guard_document() returns trigger language plpgsql security invoker set search_path='' as $$
 begin
  -- Lock the parent row so submission and file registration cannot race.
@@ -83,6 +79,7 @@ declare r text; k text;
 begin
  select p.app_role::text into r from public.profiles p where p.id=(select auth.uid()) and p.active and p.organization_id=new.organization_id;
  if r is null then raise exception 'Sin acceso'; end if;
+ if exists(select 1 from jsonb_each(new.datos) as v(key,value) where jsonb_typeof(v.value)<>'string') then raise exception 'Datos no válidos'; end if;
  if exists(select 1 from jsonb_object_keys(new.datos) as a(key) where a.key not in ('fecha','broker','nombre','nss','celular','fijo','direccion','ocupacion','laboral','referencia1','tel1','referencia2','tel2','cuenta','adeudo','tarjeta','tipo','otra','saldo','fechaSaldo','comision','comentarios','asesor')) then raise exception 'Campo no permitido'; end if;
  if tg_op='INSERT' then
    if r<>'asesor' then raise exception 'Solo asesor'; end if;
