@@ -1,19 +1,41 @@
 "use client";
-import {useState} from "react";
+import {useEffect,useState} from "react";
+import {supabaseBrowser} from "@/lib/supabaseBrowser";
 import {ssvFormatSections} from "@/domain/ssv/ssv-format-pdf";
 import {preparedFilename,preparedDate,validFormatDate,type EditableFormat} from "@/domain/ssv/ssv-prepared";
 import type {SsvForm} from "@/domain/ssv/ssv-ui";
 
-export function SsvInlineEditor({tipo,form,editable,disabled,savedName,onChange,onSave}:{tipo:EditableFormat;form:SsvForm;editable:boolean;disabled:boolean;savedName?:string;onChange:(key:"nombre"|"comision",v:string)=>void;onSave:(tipo:EditableFormat,file:File)=>Promise<void>}){
+export function SsvInlineEditor({tipo,form,editable,disabled,savedName,savedPath,onChange,onSave}:{tipo:EditableFormat;form:SsvForm;editable:boolean;disabled:boolean;savedName?:string;savedPath?:string;onChange:(key:"nombre"|"comision",v:string)=>void;onSave:(tipo:EditableFormat,file:File)=>Promise<void>}){
  const [open,setOpen]=useState(false);
  const [date,setDate]=useState(()=>preparedDate(savedName)||form.fecha||new Intl.DateTimeFormat("en-CA",{timeZone:"America/Monterrey",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()));
  const [generating,setGenerating]=useState(false);
  const [error,setError]=useState("");
  const [preview,setPreview]=useState(false);
  const isLetter=tipo==="carta";
- const valid=Boolean(form.nombre.trim()&&validFormatDate(date)&&(!isLetter||(form.asesor.trim()&&form.comision.trim()&&Number.isFinite(Number(form.comision))&&Number(form.comision)>=0&&Number(form.comision)<=100)));
- const prefill={form,privacyDate:date,letterDate:date};
- const field="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100";
+ const [consultant,setConsultant]=useState<string|null>(null);
+ const [loadedPath,setLoadedPath]=useState("");
+ const [loadError,setLoadError]=useState("");
+ const loadingName=Boolean(isLetter&&savedPath&&loadedPath!==savedPath);
+ const consultantName=consultant??form.asesor;
+ useEffect(()=>{
+  if(!open||!isLetter||!savedPath||loadedPath===savedPath)return;
+  let active=true;
+  setLoadError("");
+  void (async()=>{
+   try{
+    if(!supabaseBrowser)throw Error("No hay conexión");
+    const result=await supabaseBrowser.storage.from("ssv-documentos").download(savedPath);
+    if(result.error||!result.data)throw Error("No se pudo leer el borrador");
+    const {readSsvDraftConsultant}=await import("@/domain/ssv/ssv-format-pdf");
+    const name=await readSsvDraftConsultant(await result.data.arrayBuffer());
+    if(active){setConsultant(name);setLoadedPath(savedPath);}
+   }catch{if(active){setConsultant("");setLoadError("No pudimos recuperar el nombre anterior. Escribe el nombre completo para continuar.");setLoadedPath(savedPath);}}
+  })();
+  return ()=>{active=false;};
+ },[open,isLetter,savedPath,loadedPath]);
+ const valid=Boolean(form.nombre.trim()&&validFormatDate(date)&&(!isLetter||(!loadingName&&consultantName.trim()&&form.comision.trim()&&Number.isFinite(Number(form.comision))&&Number(form.comision)>=0&&Number(form.comision)<=100)));
+ const prefill={form,privacyDate:date,letterDate:date,consultantName};
+ const field="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100";
  async function save(){
   if(!editable||disabled||generating||!valid)return;
   setGenerating(true);setError("");
@@ -28,16 +50,18 @@ export function SsvInlineEditor({tipo,form,editable,disabled,savedName,onChange,
  if(!editable)return <p className="mt-2 text-xs text-slate-500">Consulta el formato preparado y el archivo firmado por separado.</p>;
  return <div className="mt-3">
   <button type="button" disabled={disabled||generating} aria-expanded={open} className="rounded-lg bg-teal-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40" onClick={()=>setOpen(x=>!x)}>{open?"Cerrar editor":savedName?"Editar documento":"Preparar documento aquí"}</button>
-  {open&&<div className="mt-3 rounded-xl border border-teal-200 bg-teal-50/40 p-4">
-   <h4 className="font-semibold text-sm">Datos del documento</h4><p className="mt-1 text-xs text-slate-600">Los cambios de nombre y comisión se sincronizan con el checklist digital. No tienes que escribirlos dos veces.</p>
-   <div className="mt-3 grid gap-3 sm:grid-cols-2">
-    <label className="text-sm font-medium sm:col-span-2">Nombre completo del cliente<input className={field} value={form.nombre} maxLength={250} disabled={disabled||generating} onChange={e=>onChange("nombre",e.target.value)}/></label>
-    <label className="text-sm font-medium">Fecha del documento<input type="date" className={field} value={date} disabled={disabled||generating} onChange={e=>setDate(e.target.value)}/></label>
-    {isLetter&&<><label className="text-sm font-medium">Comisión pactada (%)<input type="number" min={0} max={100} step="any" className={field} value={form.comision} disabled={disabled||generating} onChange={e=>onChange("comision",e.target.value)}/></label><label className="text-sm font-medium sm:col-span-2">Consultor comercial<input className={field} value={form.asesor} disabled readOnly/></label></>}
+  {open&&<div className="mt-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:p-4">
+   <div className="flex flex-wrap items-center justify-between gap-1"><h4 className="font-semibold text-sm">Completa los datos</h4><span className="text-xs text-slate-500">PDF automático</span></div><p className="mt-1 text-xs text-slate-600">Nombre del cliente y comisión se toman del checklist.</p>
+   <div className="mt-3 grid gap-x-3 gap-y-3 sm:grid-cols-2">
+    <label className="text-xs font-semibold text-slate-700">Nombre completo del cliente<input className={field} value={form.nombre} placeholder="Nombre y apellidos" maxLength={250} disabled={disabled||generating} onChange={e=>onChange("nombre",e.target.value)}/></label>
+    {isLetter&&<label className="text-xs font-semibold text-slate-700">Nombre completo del asesor<input className={field} value={loadingName?"":consultantName} placeholder={loadingName?"Recuperando nombre…":"Nombre y apellidos"} maxLength={250} disabled={disabled||generating||loadingName} onChange={e=>setConsultant(e.target.value)}/><span className="mt-1 block text-[11px] font-normal text-slate-500">Solo para la carta; no cambia el asesor asignado.</span></label>}
+    <label className="text-xs font-semibold text-slate-700">Fecha<input type="date" className={field} value={date} disabled={disabled||generating} onChange={e=>setDate(e.target.value)}/></label>
+    {isLetter&&<label className="text-xs font-semibold text-slate-700">Comisión (%)<input type="number" min={0} max={100} step="any" className={field} value={form.comision} placeholder="0" disabled={disabled||generating} onChange={e=>onChange("comision",e.target.value)}/></label>}
    </div>
-   <p className="mt-3 text-xs leading-5 text-amber-900">Borrador interno pendiente de aprobación jurídica. Guardarlo no registra una firma ni reemplaza el documento firmado. Si cambian los datos, revisa y vuelve a generar el borrador.</p>
-   <div className="mt-3 flex flex-wrap gap-2"><button type="button" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold" onClick={()=>setPreview(v=>!v)}>{preview?"Ocultar vista previa":"Vista previa"}</button><button type="button" disabled={!valid||disabled||generating} className="rounded-lg bg-teal-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40" onClick={()=>void save()}>{generating||disabled?"Guardando…":"Guardar documento en expediente"}</button></div>
-   {preview&&<div className="mt-3 max-h-80 overflow-y-auto rounded-lg border bg-white p-4 text-sm"><p className="mb-3 font-semibold text-amber-900">Vista previa · Borrador sin firma</p>{ssvFormatSections(tipo,prefill).map(([heading,body])=><section key={heading} className="mb-3"><h5 className="font-semibold text-teal-900">{heading}</h5><p className="mt-1 whitespace-pre-line text-xs leading-5 text-slate-700">{body}</p></section>)}</div>}
+   {loadError&&<p role="alert" className="mt-2 text-xs text-amber-800">{loadError}</p>}
+   <p className="mt-3 text-xs leading-5 text-amber-900">Borrador sin firma, pendiente de aprobación jurídica. Guarda de nuevo si cambian los datos.</p>
+   <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3"><button type="button" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold" onClick={()=>setPreview(v=>!v)}>{preview?"Ocultar vista previa":"Vista previa"}</button><button type="button" disabled={!valid||disabled||generating} className="rounded-lg bg-teal-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40" onClick={()=>void save()}>{generating||disabled?"Guardando…":"Guardar documento"}</button></div>
+   {preview&&!loadingName&&<div className="mt-3 max-h-80 overflow-y-auto rounded-lg border bg-white p-4 text-sm"><p className="mb-3 font-semibold text-amber-900">Vista previa · Borrador sin firma</p>{ssvFormatSections(tipo,prefill).map(([heading,body])=><section key={heading} className="mb-3"><h5 className="font-semibold text-teal-900">{heading}</h5><p className="mt-1 whitespace-pre-line text-xs leading-5 text-slate-700">{body}</p></section>)}</div>}
    {error&&<p role="alert" className="mt-2 text-sm text-red-800">{error}</p>}
   </div>}
  </div>
