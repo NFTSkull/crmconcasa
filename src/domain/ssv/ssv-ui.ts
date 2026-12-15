@@ -1,14 +1,14 @@
 // SSV document catalog and field validation. Never request login credentials.
 export const SSV_DOCUMENTS = [
   {id:"checklist",title:"Checklist ConCasa",group:"Formatos firmados",hint:"Checklist completo con fecha, asesor, gerencia y comisión. Sin contraseñas.",format:"pdf",required:true},
+  {id:"privacidad",title:"Aviso de privacidad",group:"Formatos firmados",hint:"Documento completo, con nombre, fecha y firma del cliente.",format:"pdf",required:true},
+  {id:"carta",title:"Carta compromiso",group:"Formatos firmados",hint:"Comisión pactada, fecha y firmas de cliente y consultor.",format:"pdf",required:true},
   {id:"ine",title:"INE a color",group:"Identidad y soporte",hint:"Vigente, ambos lados, 100% legible. Escaneo PDF.",format:"pdf",required:true},
   {id:"afore",title:"Estado de cuenta Afore",group:"Identidad y soporte",hint:"Actualizado, correspondiente al último trimestre.",format:"pdf",required:true},
   {id:"domicilio",title:"Comprobante de domicilio",group:"Identidad y soporte",hint:"Antigüedad máxima de 3 meses.",format:"pdf",required:true},
   {id:"validacion_ine",title:"Validación de INE",group:"Identidad y soporte",hint:"Constancia de validación, legible.",format:"pdf",required:true},
-  {id:"privacidad",title:"Aviso de privacidad",group:"Formatos firmados",hint:"Documento completo, con nombre, fecha y firma del cliente.",format:"pdf",required:true},
-  {id:"carta",title:"Carta compromiso",group:"Formatos firmados",hint:"Comisión pactada, fecha y firmas de cliente y consultor.",format:"pdf",required:true},
-  {id:"infonavit",title:"Información de Mi Cuenta Infonavit",group:"Identidad y soporte",hint:"Captura autorizada de datos pertinentes, sin contraseña, códigos ni credenciales. No bloquea el envío si no se entrega.",format:"pdf",required:false},
   {id:"evidencia",title:"Fotografía del cliente",group:"Evidencia fotográfica",hint:"Sosteniendo la carta compromiso firmada y el INE. Porcentaje de comisión manuscrito o a computadora.",format:"image",required:true},
+  {id:"infonavit",title:"Información de Mi Cuenta Infonavit",group:"Identidad y soporte",hint:"Captura autorizada de datos pertinentes, sin contraseña, códigos ni credenciales. No bloquea el envío si no se entrega.",format:"pdf",required:false},
 ] as const;
 export type DocId = typeof SSV_DOCUMENTS[number]["id"];
 export type DocState = "pendiente" | "cargado" | "validado" | "correccion";
