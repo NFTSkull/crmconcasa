@@ -28,6 +28,21 @@ grant select,insert,update,delete on storage.objects to authenticated;
 \ir ../../supabase/migrations/20261215174636_ssv_inline_prepared_documents.sql
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
+-- Exercise incomplete autosave without contaminating the remaining fixtures.
+begin;
+insert into public.ssv_expedientes(organization_id,asesor_id,asesor_nombre,datos,consentimiento)
+values('10000000-0000-0000-0000-000000000001',auth.uid(),'ignored','{"broker":"Parcial"}',true);
+update public.ssv_expedientes set datos=datos||'{"nombre":"Cliente parcial","comision":"2"}'::jsonb;
+do $$begin
+ if (select estado from public.ssv_expedientes)<>'borrador' then raise exception 'autosave submitted the case'; end if;
+ if (select datos->>'nombre' from public.ssv_expedientes)<>'Cliente parcial' then raise exception 'partial data lost'; end if;
+ if (select datos->>'broker' from public.ssv_expedientes)<>'Parcial' then raise exception 'prior fields lost'; end if;
+ begin
+  update public.ssv_expedientes set estado='en_revision';
+  raise exception 'incomplete autosave sent';
+ exception when others then if sqlerrm<>'Faltan datos requeridos' then raise; end if; end;
+end$$;
+rollback;
 insert into public.ssv_expedientes(organization_id,asesor_id,asesor_nombre,datos,consentimiento) values('10000000-0000-0000-0000-000000000001',auth.uid(),'ignored','{"nombre":"Test","fecha":"2026-12-15","broker":"Test","nss":"00000000000","celular":"0000000000","direccion":"Test","ocupacion":"Test","laboral":"activo","referencia1":"Test","tel1":"0000000000","referencia2":"Test","tel2":"0000000000","cuenta":"no","adeudo":"no","tarjeta":"no","comision":"20"}',true);
 do $$begin
  if (select count(*) from public.ssv_expedientes)<>1 then raise exception 'own draft invisible'; end if;
