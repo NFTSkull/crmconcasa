@@ -1,4 +1,4 @@
-// SSV interface prototype. No real client records, credentials or storage writes.
+// SSV document catalog and field validation. Never request login credentials.
 export const SSV_DOCUMENTS = [
   {id:"checklist",title:"Checklist ConCasa",group:"Formatos firmados",hint:"Checklist completo con fecha, asesor, gerencia y comisión. Sin contraseñas.",format:"pdf",required:true},
   {id:"ine",title:"INE a color",group:"Identidad y soporte",hint:"Vigente, ambos lados, 100% legible. Escaneo PDF.",format:"pdf",required:true},
@@ -38,4 +38,3 @@ export function missingData(f:SsvForm){
  return missing;
 }
 export function canSend(c:SsvCase){return ["borrador","correccion"].includes(c.status)&&c.consent&&missingData(c.form).length===0&&docProgress(c.docs)===REQUIRED_DOCS.length;}
-export const DEMO_CASE:SsvCase = {id:"SSV-DEMO-001",status:"borrador",note:"",consent:false,form:{...EMPTY_SSV,fecha:"2026-12-15",broker:"Gerencia de demostración",asesor:"Asesor demo",nombre:"Cliente ficticio A",nss:"00000000000",celular:"0000000000",direccion:"Domicilio ficticio, Nuevo León",ocupacion:"Empleado",laboral:"activo",referencia1:"Referencia ficticia 1",tel1:"0000000000",referencia2:"Referencia ficticia 2",tel2:"0000000000",cuenta:"no",adeudo:"no",tarjeta:"no",comision:"20",saldo:"250000",fechaSaldo:"2026-12-15"},docs:{}};
