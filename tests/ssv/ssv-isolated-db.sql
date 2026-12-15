@@ -24,7 +24,7 @@ create table storage.objects(id uuid primary key default gen_random_uuid(),bucke
 alter table storage.objects enable row level security;
 grant select,insert,update,delete on storage.objects to authenticated;
 \ir ../../supabase/migrations/20261215164749_ssv_document_intake.sql
-\ir ssv-digital-checklist-migration.sql
+\ir ../../supabase/migrations/20261215172943_ssv_digital_checklist.sql
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
 insert into public.ssv_expedientes(organization_id,asesor_id,asesor_nombre,datos,consentimiento) values('10000000-0000-0000-0000-000000000001',auth.uid(),'ignored','{"nombre":"Test","fecha":"2026-12-15","broker":"Test","nss":"00000000000","celular":"0000000000","direccion":"Test","ocupacion":"Test","laboral":"activo","referencia1":"Test","tel1":"0000000000","referencia2":"Test","tel2":"0000000000","cuenta":"no","adeudo":"no","tarjeta":"no","comision":"20"}',true);
