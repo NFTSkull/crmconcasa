@@ -29,3 +29,18 @@ test("checklist draft uses existing data and keeps document checks manual",async
  assert.doesNotMatch(all,/Contraseña portal Infonavit:/i);
  const pdf=await PDFDocument.load(await generateSsvDraftPdf("checklist",{form}));assert.ok(pdf.getPageCount()>0);
 });
+
+test("letter draft prefills date, agreed commission and names without signing",async()=>{
+ const form={...EMPTY_SSV,nombre:"Cliente de prueba",asesor:"Consultor de prueba",comision:"20"};
+ const sections=ssvFormatSections("carta",{form,letterDate:"2026-12-15"});
+ const all=sections.map(x=>x[1]).join("\n");
+ assert.match(all,/15 de diciembre de 2026/);
+ assert.match(all,/20% del monto/);
+ assert.match(all,/Nombre: Cliente de prueba/);
+ assert.match(all,/Nombre: Consultor de prueba/);
+ assert.match(all,/_+\nNOMBRE Y FIRMA DEL DERECHOHABIENTE/);
+ assert.match(all,/_+\nNOMBRE Y FIRMA DEL CONSULTOR COMERCIAL/);
+ const pdf=await PDFDocument.load(await generateSsvDraftPdf("carta",{form,letterDate:"2026-12-15"}));
+ assert.match(pdf.getTitle()??"",/borrador/);
+ assert.doesNotMatch(JSON.stringify(ssvFormatSections("carta",{form:{...form,comision:"101"}})),/101%/);
+});
