@@ -28,15 +28,28 @@ export type SsvCase = {id:string;form:SsvForm;status:CaseStatus;docs:Partial<Rec
 export const SSV_UPLOAD_DOCUMENTS = SSV_DOCUMENTS.filter(x=>x.id!=="checklist");
 export const REQUIRED_DOCS = SSV_UPLOAD_DOCUMENTS.filter(x=>x.required);
 export function docProgress(docs:SsvCase["docs"]){return REQUIRED_DOCS.filter(d=>["cargado","validado"].includes(docs[d.id]?.state??"")).length;}
-export function missingData(f:SsvForm){
- const missing:string[]=[];
- for(const [key,label] of [["fecha","Fecha de entrega"],["broker","Gerencia o responsable comercial"],["asesor","Asesor"],["nombre","Nombre completo"],["direccion","Dirección"],["ocupacion","Ocupación"],["laboral","Situación laboral"],["referencia1","Referencia 1"],["referencia2","Referencia 2"],["cuenta","Cuenta HSBC"],["adeudo","Adeudo HSBC"],["tarjeta","Tarjeta física"]] as const) if(!f[key].trim())missing.push(label);
- if(!/^\d{11}$/.test(f.nss))missing.push("NSS de 11 dígitos");
- for(const [key,label] of [["celular","Celular"],["tel1","Teléfono referencia 1"],["tel2","Teléfono referencia 2"]] as const) if(!/^\d{10}$/.test(f[key].replace(/\D/g,""))) missing.push(label+" de 10 dígitos");
- if(!f.comision.trim()||!Number.isFinite(Number(f.comision))||Number(f.comision)<0||Number(f.comision)>100)missing.push("Comisión entre 0 y 100%");
- if(f.cuenta==="si"&&!f.tipo)missing.push("Tipo de cuenta HSBC");
- if(f.cuenta==="si"&&f.tipo==="Otra"&&!f.otra.trim())missing.push("Especificar otra cuenta");
- if(f.saldo.trim()&&(!Number.isFinite(Number(f.saldo))||Number(f.saldo)<0||!f.fechaSaldo))missing.push("Saldo y fecha de consulta válidos");
+export type SsvFieldIssue={key:keyof SsvForm;label:string};
+export function missingFields(f:SsvForm){
+ const missing:SsvFieldIssue[]=[];
+ for(const [key,label] of [["fecha","Fecha de entrega"],["broker","Gerencia o responsable comercial"],["asesor","Asesor"],["nombre","Nombre completo"],["direccion","Dirección"],["ocupacion","Ocupación"],["laboral","Situación laboral"],["referencia1","Referencia 1"],["referencia2","Referencia 2"],["cuenta","Cuenta HSBC"],["adeudo","Adeudo HSBC"],["tarjeta","Tarjeta física"]] as const) if(!f[key].trim())missing.push({key,label});
+ if(!/^\d{11}$/.test(f.nss))missing.push({key:"nss",label:"NSS de 11 dígitos"});
+ for(const [key,label] of [["celular","Celular"],["tel1","Teléfono referencia 1"],["tel2","Teléfono referencia 2"]] as const) if(!/^\d{10}$/.test(f[key].replace(/\D/g,""))) missing.push({key,label:label+" de 10 dígitos"});
+ if(!f.comision.trim()||!Number.isFinite(Number(f.comision))||Number(f.comision)<0||Number(f.comision)>100)missing.push({key:"comision",label:"Comisión entre 0 y 100%"});
+ if(f.cuenta==="si"&&!f.tipo)missing.push({key:"tipo",label:"Tipo de cuenta HSBC"});
+ if(f.cuenta==="si"&&f.tipo==="Otra"&&!f.otra.trim())missing.push({key:"otra",label:"Especificar otra cuenta"});
+ if(f.saldo.trim()&&(!Number.isFinite(Number(f.saldo))||Number(f.saldo)<0||!f.fechaSaldo))missing.push({key:(!Number.isFinite(Number(f.saldo))||Number(f.saldo)<0)?"saldo":"fechaSaldo",label:"Saldo y fecha de consulta válidos"});
  return missing;
 }
+export function missingData(f:SsvForm){return missingFields(f).map(issue=>issue.label);}
 export function canSend(c:SsvCase){return ["borrador","correccion"].includes(c.status)&&c.consent&&missingData(c.form).length===0&&docProgress(c.docs)===REQUIRED_DOCS.length;}
+
+export const SSV_FIELD_GROUPS={
+ cliente:["nombre","nss","celular","fijo","direccion","ocupacion","laboral"],
+ tramite:["fecha","broker","asesor","comision"],
+ saldo:["saldo","fechaSaldo"],
+ referencias:["referencia1","tel1","referencia2","tel2"],
+ banco:["cuenta","adeudo","tarjeta","tipo","otra"],
+ comentarios:["comentarios"]
+} as const satisfies Record<string,readonly (keyof SsvForm)[]>;
+export type SsvFieldGroup=keyof typeof SSV_FIELD_GROUPS;
+export function groupMissing(issues:readonly SsvFieldIssue[],group:SsvFieldGroup){return issues.filter(issue=>(SSV_FIELD_GROUPS[group] as readonly (keyof SsvForm)[]).includes(issue.key)).length;}
