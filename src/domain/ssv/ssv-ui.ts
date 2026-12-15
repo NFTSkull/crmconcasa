@@ -24,7 +24,9 @@ export type SsvForm = {
 export const EMPTY_SSV:SsvForm = {fecha:"",broker:"",asesor:"",comision:"",nombre:"",nss:"",celular:"",fijo:"",direccion:"",ocupacion:"",laboral:"",referencia1:"",tel1:"",referencia2:"",tel2:"",cuenta:"",adeudo:"",tarjeta:"",tipo:"",otra:"",saldo:"",fechaSaldo:"",comentarios:""};
 export type SsvDoc = {state:DocState;name?:string;note?:string};
 export type SsvCase = {id:string;form:SsvForm;status:CaseStatus;docs:Partial<Record<DocId,SsvDoc>>;note:string;consent:boolean};
-export const REQUIRED_DOCS = SSV_DOCUMENTS.filter(x=>x.required);
+// Keep legacy checklist type for historical files; new intake uses the digital form only.
+export const SSV_UPLOAD_DOCUMENTS = SSV_DOCUMENTS.filter(x=>x.id!=="checklist");
+export const REQUIRED_DOCS = SSV_UPLOAD_DOCUMENTS.filter(x=>x.required);
 export function docProgress(docs:SsvCase["docs"]){return REQUIRED_DOCS.filter(d=>["cargado","validado"].includes(docs[d.id]?.state??"")).length;}
 export function missingData(f:SsvForm){
  const missing:string[]=[];
