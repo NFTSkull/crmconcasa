@@ -18,7 +18,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npx --no-install tsx --test src/domain/ssv/ssv-ui.test.ts src/domain/casas/*.test.ts src/lib/adminUxTabs.test.ts
+      - run: npx --no-install tsx --test src/domain/ssv/*.test.ts src/domain/casas/*.test.ts src/lib/adminUxTabs.test.ts
       - name: Build preview with fictional records and no credentials
         env:
           NEXT_TELEMETRY_DISABLED: '1'
