@@ -6,7 +6,7 @@ import {REQUIRED_DOCS,SSV_STATUS,type CaseStatus,type SsvForm} from "@/domain/ss
 type Row={id:string;datos:Partial<SsvForm>;estado:CaseStatus;updated_at:string;created_at:string};
 type Doc={expediente_id:string;tipo:string};
 const PAGE=10;
-export function SsvInbox({email,search,from,to}:{email:string;search:string;from:string;to:string}){
+export function SsvInbox({email,search,from,to,onNew}:{email:string;search:string;from:string;to:string;onNew?:()=>void}){
  const [rows,setRows]=useState<Row[]>([]);
  const [docs,setDocs]=useState<Doc[]>([]);
  const [loading,setLoading]=useState(true);
@@ -53,7 +53,7 @@ export function SsvInbox({email,search,from,to}:{email:string;search:string;from
  return <section className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm" aria-label="Expedientes de recuperación SSV">
   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-3 py-2">
    <div><h3 className="text-sm font-semibold text-gray-900">Recuperación SSV {loading||error?"":`· ${filtered.length}`}</h3><p className="text-xs text-gray-500">Expedientes de integración y borradores</p></div>
-   <div className="flex flex-wrap items-center gap-2"><select aria-label="Estado de recuperación SSV" className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-xs" value={status} onChange={e=>setStatus(e.target.value as CaseStatus|"todos")}><option value="todos">Todos los estados SSV</option>{Object.entries(SSV_STATUS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><Link className="text-xs font-semibold text-teal-800 hover:underline" href="/asesor/ssv" prefetch={true}>+ Nuevo SSV</Link></div>
+   <div className="flex flex-wrap items-center gap-2"><select aria-label="Estado de recuperación SSV" className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-xs" value={status} onChange={e=>setStatus(e.target.value as CaseStatus|"todos")}><option value="todos">Todos los estados SSV</option>{Object.entries(SSV_STATUS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><Link className="text-xs font-semibold text-teal-800 hover:underline" href="/asesor/ssv" prefetch={true} onClick={event=>{if(!onNew||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();onNew();}}>+ Nuevo SSV</Link></div>
   </div>
   {loading?<p className="p-3 text-xs text-gray-500">Cargando expedientes SSV…</p>:error?<p role="alert" className="p-3 text-xs text-red-800">No se pudieron consultar los expedientes SSV. <button className="underline" onClick={()=>setRefresh(x=>x+1)}>Reintentar</button></p>:filtered.length===0?<p className="p-3 text-xs text-gray-500">No hay expedientes SSV con estos filtros.</p>:<div className="overflow-x-auto">
   <table className="w-full min-w-[680px] divide-y divide-gray-200 text-xs"><thead className="bg-gray-50 text-left text-gray-500"><tr>{["Cliente","NSS","Programa","Estado actual","Documentos","Actualización","Acción"].map(h=><th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr></thead><tbody className="divide-y divide-gray-100">{filtered.slice((safePage-1)*PAGE,safePage*PAGE).map(r=><tr key={r.id} className="hover:bg-gray-50">
