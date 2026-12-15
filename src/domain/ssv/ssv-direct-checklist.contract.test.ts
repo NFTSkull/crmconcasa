@@ -91,3 +91,15 @@ test("new checklist renders its blank form before profile hydration and avoids i
  const dashboard=readFileSync("src/app/asesor/page.tsx","utf8");
  assert.match(dashboard,/href="\/asesor\/ssv" prefetch=\{true\}/);
 });
+
+test("dashboard opens SSV in place without waiting for a route request",()=>{
+ const dashboard=readFileSync("src/app/asesor/page.tsx","utf8");
+ assert.match(dashboard,/import SsvWorkspace from/);
+ assert.match(dashboard,/if\(ssvCaptureOpen\)return <SsvWorkspace/);
+ assert.match(dashboard,/event\.preventDefault\(\);openSsvCapture\(\);/);
+ assert.match(dashboard,/onExit=\{closeSsvCapture\} dashboardSession=\{currentUser\}/);
+ assert.match(source,/props\.dashboardSession\?<SsvWorkspaceContent/);
+ assert.match(source,/client\.auth\.getUser\(\)/);
+ assert.match(source,/if\(onExit\)onExit\(\);else if\(directEntry\)router\.push\(back\)/);
+ assert.match(source,/if\(directEntry&&!admin&&!onExit\)/);
+});
