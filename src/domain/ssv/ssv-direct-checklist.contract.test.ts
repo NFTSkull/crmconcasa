@@ -7,20 +7,21 @@ test("new SSV intake displays the complete form without a popup or wizard",()=>{
  const entry=source.slice(source.indexOf(" function newCase("),source.indexOf(" async function closeDetail("));
  assert.doesNotMatch(entry,/window\.confirm/);
  assert.doesNotMatch(source,/type="checkbox" checked=\{authorized\}/);
- assert.match(source,/id="ssv-authorize-capture"[^>]+onClick=\{authorizeCapture\}/);
- assert.match(source,/aria-describedby="ssv-authorization-note"/);
+ assert.doesNotMatch(source,/Iniciar captura|ssv-authorize-capture/);
+ assert.match(source,/id="ssv-first-save"/);
  for(const panel of ["Control del trámite","Datos generales del derechohabiente","Referencias personales","Información de cuenta HSBC","Documentos del expediente"])assert.ok(source.includes('title="'+panel+'"'),panel);
  assert.match(source,/SSV_UPLOAD_DOCUMENTS\.map\(d=>/);
  assert.match(source,/!detailOpen&&<>/);
 });
 test("first save explicitly confirms authorization; selected files remain local until save",()=>{
- assert.match(source,/function authorizeCapture\(\)/);
- assert.match(source,/const canWrite=editable&&\(!creating\|\|authorized\)/);
- assert.match(source,/if\(!client\|\|!profile\|\|!canWrite/);
+ assert.match(source,/const canEdit=editable&&Boolean\(profile\)&&allowed&&!loading&&!failure/);
+ assert.match(source,/const canWrite=canEdit&&\(!creating\|\|authorized\)/);
+ assert.match(source,/if\(!client\|\|!profile\|\|!canEdit/);
+ assert.match(source,/if\(needsAuthorization&&!confirmAuthorization\)/);
  assert.match(source,/if\(!canWrite\|\|!profile\|\|loading/);
  assert.match(source,/aviso de privacidad vigente firmado y autorización del titular/);
- assert.match(source,/consentimiento:authorized/);
- assert.match(source,/sourcePrefill\.current=prefill/);
+ assert.match(source,/consentimiento:consentConfirmed/);
+ assert.match(source,/const consentConfirmed=authorized\|\|confirmAuthorization/);
  assert.match(source,/queueFile\(d\.id,f\)/);
  const queue=source.slice(source.indexOf(" async function queueFile("),source.indexOf(" async function save("));
  assert.doesNotMatch(queue,/\.upload\(|\.insert\(/);
@@ -85,8 +86,8 @@ test("new checklist renders its blank form before profile hydration and avoids i
  assert.match(source,/useRef\(freshEntry\)/);
  assert.match(source,/\(creating\|\|c\)&&\(profile\|\|freshEntry\)/);
  assert.match(source,/currentUser===undefined&&!freshEntry/);
- assert.match(source,/const canWrite=editable&&\(!creating\|\|authorized\)&&Boolean\(profile\)&&allowed&&!loading/);
- assert.match(source,/disabled=\{!profile\|\|!allowed\|\|loading\|\|!!failure\} onClick=\{authorizeCapture\}/);
+ assert.match(source,/const canEdit=editable&&Boolean\(profile\)&&allowed&&!loading&&!failure/);
+ assert.match(source,/const canWrite=canEdit&&\(!creating\|\|authorized\)/);
  assert.ok(source.indexOf("if(freshEntry){")<source.indexOf("const allCases:CaseRow[]"));
  const dashboard=readFileSync("src/app/asesor/page.tsx","utf8");
  assert.match(dashboard,/href="\/asesor\/ssv" prefetch=\{true\}/);
@@ -104,14 +105,18 @@ test("dashboard opens SSV in place without waiting for a route request",()=>{
  assert.match(source,/if\(directEntry&&!admin&&!onExit\)/);
 });
 
-test("first document action explicitly authorizes capture without a trip to the header",()=>{
- assert.match(source,/const canChooseDocument=canWrite\|\|canActivate/);
- assert.match(source,/id="ssv-document-authorization"/);
- assert.match(source,/disabled=\{!canChooseDocument\|\|!!busy\}/);
- assert.match(source,/onClick=\{e=>\{if\(needsAuthorization&&!authorizeCapture\(\)\)e\.preventDefault\(\);\}\}/);
- assert.match(source,/onActivate=\{authorizeCapture\}/);
+
+test("all fields and file selection are available before the first explicit save",()=>{
+ assert.match(source,/const disabled=!canEdit\|\|!!busy\|\|Boolean\(opt.readOnly\)/);
+ assert.match(source,/if\(!canEdit\|\|busy\|\|saveLock.current\|\|tipo==="checklist"\)/);
+ assert.match(source,/disabled=\{!canEdit\|\|!!busy\}/);
+ assert.match(source,/stagedOnly=\{needsAuthorization\}/);
+ assert.match(source,/if\(needsAuthorization\)\{setQueued/);
+ assert.match(source,/if\(needsAuthorization&&!confirmAuthorization\)/);
+ assert.match(source,/onClick=\{\(\)=>void save\(false,undefined,true\)\}/);
+ assert.match(source,/if\(!canWrite\|\|!profile\|\|loading/);
+ assert.doesNotMatch(source,/Iniciar captura|Confirmar y adjuntar|authorizeCapture/);
  const editor=readFileSync("src/components/ssv/SsvInlineEditor.tsx","utf8");
- assert.match(editor,/activationRequired\?"Confirmar y preparar"/);
- assert.match(editor,/if\(activationRequired&&!onActivate\?\.\(\)\)return/);
- assert.match(source,/consentimiento:authorized/);
+ assert.match(editor,/stagedOnly\?"Preparar PDF"/);
+ assert.doesNotMatch(editor,/activationRequired|Confirmar y preparar/);
 });
