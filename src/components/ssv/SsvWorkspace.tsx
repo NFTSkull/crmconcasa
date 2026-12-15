@@ -2,7 +2,7 @@
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
-import {useSessionRepo} from "@/domain/session";
+import {useSessionRepo,type UserSession} from "@/domain/session";
 import {useExpedientesRepo} from "@/domain/expedientes";
 import {supabaseBrowser,isSupabaseAuthEnabled} from "@/lib/supabaseBrowser";
 import {SSV_UPLOAD_DOCUMENTS,REQUIRED_DOCS,SSV_STATUS,EMPTY_SSV,missingData,missingFields,groupMissing,type SsvFieldGroup,type SsvForm,type DocId,type CaseStatus} from "@/domain/ssv/ssv-ui";
@@ -50,8 +50,13 @@ async function verifyFile(file:File,photo:boolean){
  if(photo&&png)return {ext:"png",mime:"image/png"};
  throw Error(photo?"Selecciona una fotografía JPG o PNG válida.":"Selecciona un PDF escaneado válido.");
 }
-export default function SsvWorkspace({initialMode,initialCaseId,sourceId,directEntry=false}:{initialMode:"asesor"|"admin";initialCaseId?:string;sourceId?:string;directEntry?:boolean}){
- const {currentUser}=useSessionRepo();
+type WorkspaceProps={initialMode:"asesor"|"admin";initialCaseId?:string;sourceId?:string;directEntry?:boolean;onExit?:()=>void;dashboardSession?:UserSession};
+export default function SsvWorkspace(props:WorkspaceProps){
+ // The dashboard already resolved the session; the workspace still validates Auth and the active profile before writing.
+ return props.dashboardSession?<SsvWorkspaceContent {...props} currentUser={props.dashboardSession}/>:<SsvSessionWorkspace {...props}/>;
+}
+function SsvSessionWorkspace(props:WorkspaceProps){const {currentUser}=useSessionRepo();return <SsvWorkspaceContent {...props} currentUser={currentUser}/>;}
+function SsvWorkspaceContent({initialMode,initialCaseId,sourceId,directEntry=false,onExit,currentUser}:WorkspaceProps&{currentUser:UserSession|null|undefined}){
  const router=useRouter();
  const expedientesRepo=useExpedientesRepo();
  const freshEntry=initialMode==="asesor"&&directEntry&&!initialCaseId&&!sourceId;
@@ -145,7 +150,7 @@ export default function SsvWorkspace({initialMode,initialCaseId,sourceId,directE
  async function closeDetail(){
   if(busy||saveLock.current)return false;
   if(hasChanges&&!(await save()))return false;
-  setSelected(null);setCreating(false);setAuthorized(false);sourcePrefill.current=undefined;setQueued({});setPendingDrafts({});setAutoPaused(false);setDirty(false);setNotice("");if(directEntry)router.push(back);return true;
+  setSelected(null);setCreating(false);setAuthorized(false);sourcePrefill.current=undefined;setQueued({});setPendingDrafts({});setAutoPaused(false);setDirty(false);setNotice("");if(onExit)onExit();else if(directEntry)router.push(back);return true;
  }
  async function queueFile(tipo:DocId,file:File){
   if(!canWrite||busy||saveLock.current||tipo==="checklist")return;
@@ -187,7 +192,7 @@ export default function SsvWorkspace({initialMode,initialCaseId,sourceId,directE
     savedId=r.data.id;savedAt=r.data.updated_at;
     // Preserve the identity of the saved draft across a browser reload, without remounting the form.
     setCases(rows=>[r.data as CaseRow,...rows.filter(x=>x.id!==r.data.id)]);setSelected(savedId!);setCreating(false);
-    if(directEntry&&!admin){try{window.history.replaceState(window.history.state,"","/asesor/ssv?expediente="+encodeURIComponent(savedId!));}catch{/* The saved draft is still available in Mis expedientes. */}}
+    if(directEntry&&!admin&&!onExit){try{window.history.replaceState(window.history.state,"","/asesor/ssv?expediente="+encodeURIComponent(savedId!));}catch{/* The saved draft is still available in Mis expedientes. */}}
    }else if(c){
     const r=await client.from("ssv_expedientes").update({datos:data}).eq("id",c.id).eq("estado",c.estado).eq("updated_at",c.updated_at).select("id,asesor_nombre,datos,estado,observaciones_admin,created_at,updated_at,consentimiento").single();
     if(r.error||!r.data)throw Error(send?"No se pudo enviar. Revisa requisitos y estado.":"No se guardó; actualiza el estado del expediente.");
@@ -251,7 +256,7 @@ export default function SsvWorkspace({initialMode,initialCaseId,sourceId,directE
  if((currentUser!==undefined&&!allowed)||!client||!isSupabaseAuthEnabled())return <main className="p-8"><Link href={back}>Volver al panel</Link><p>Se requiere una sesión autorizada de ConCasa.</p></main>;
  if(directEntry&&!detailOpen)return <main className="mx-auto max-w-3xl p-6"><Link href={back} className="font-semibold text-teal-800">← Mis expedientes</Link><p className="mt-4 text-sm" role={entryError||failure?"alert":"status"}>{entryError||failure||"Abriendo expediente SSV…"}</p></main>;
  return <main className="min-h-screen bg-slate-50 pb-16 text-slate-900">
- <header className="border-b bg-white"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4"><Link href={back} onClick={event=>{if(busy||saveLock.current){event.preventDefault();return;}if(hasChanges){event.preventDefault();void save().then(ok=>{if(ok)router.push(back);});}}} className="text-sm font-semibold text-teal-800">← Volver al CRM</Link><span className="text-sm font-semibold">ConCasa / {admin?"Administración":"Asesor"}</span></div></header>
+ <header className="border-b bg-white"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4"><Link href={back} onClick={event=>{if(onExit){event.preventDefault();void closeDetail();return;}if(busy||saveLock.current){event.preventDefault();return;}if(hasChanges){event.preventDefault();void save().then(ok=>{if(ok)router.push(back);});}}} className="text-sm font-semibold text-teal-800">← Volver al CRM</Link><span className="text-sm font-semibold">ConCasa / {admin?"Administración":"Asesor"}</span></div></header>
  <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
  <div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-widest text-teal-800">Gestión de expedientes</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Recuperación de subcuenta de vivienda</h1><p className="mt-1 text-sm text-slate-500">{admin?"Consulta los expedientes y archivos que integran los asesores.":"Integra los datos del checklist y adjunta los documentos del cliente."}</p></div><div className="flex flex-wrap gap-2">{!directEntry&&<button className={secondary} disabled={loading||!!busy} onClick={()=>{if(detailOpen){void closeDetail().then(ok=>{if(ok)void load();});}else void load();}}>Actualizar</button>}{!admin&&!detailOpen&&<button className={primary} disabled={!profile||loading||!!busy} onClick={()=>newCase()}>+ Nuevo expediente</button>}{detailOpen&&<button className={secondary} disabled={!!busy} onClick={()=>void closeDetail()}>Mis expedientes</button>}</div></div>
  {detailOpen&&notice&&<p role="status" className="rounded-lg border border-slate-200 bg-white p-3 text-sm" aria-live="polite">{notice}</p>}

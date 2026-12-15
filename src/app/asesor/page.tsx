@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSessionRepo } from "@/domain/session";
 import { Button } from "@/components/ui/Button";
 import { SsvInbox } from "@/components/ssv/SsvInbox";
+import SsvWorkspace from "@/components/ssv/SsvWorkspace";
 import { WhatsAppPilotEntry } from "@/components/whatsapp/WhatsAppPilotEntry";
 import { Select } from "@/components/ui/Select";
 import { formatDateTimeMx } from "@/lib/filters";
@@ -519,6 +520,9 @@ function AsesorDashboardNormalPage({
   const { sessionRepo, currentUser } = useSessionRepo();
   const liderRepo = useAsesorLiderRepo();
   const router = useRouter();
+  const [ssvCaptureOpen,setSsvCaptureOpen]=useState(false);
+  const openSsvCapture=()=>{setSsvCaptureOpen(true);window.scrollTo(0,0);};
+  const closeSsvCapture=()=>{setSsvCaptureOpen(false);window.scrollTo(0,0);};
   const [filters, setFilters] = useState<AsesorFiltersState>(INITIAL_FILTERS);
   const [buscarDebounced, setBuscarDebounced] = useState("");
   const [quickFilter, setQuickFilter] = useState<QuickFilterAsesor>("todos");
@@ -1469,6 +1473,8 @@ function AsesorDashboardNormalPage({
     );
   }
 
+  if(ssvCaptureOpen)return <SsvWorkspace initialMode="asesor" directEntry onExit={closeSsvCapture} dashboardSession={currentUser}/>;
+
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="border-b border-gray-200 bg-white px-3 py-3 sm:px-4">
@@ -1641,7 +1647,7 @@ function AsesorDashboardNormalPage({
               />
             </div>
             {process.env.NEXT_PUBLIC_SSV_PREVIEW_ENABLED === "true" && (
-              <Link href="/asesor/ssv" prefetch={true} className="inline-flex h-9 shrink-0 items-center rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900">Recuperación SSV</Link>
+              <Link href="/asesor/ssv" prefetch={true} onClick={event=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();openSsvCapture();}} className="inline-flex h-9 shrink-0 items-center rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900">Recuperación SSV</Link>
             )}
             <Link href="/asesor/nueva" className="shrink-0">
               <Button
@@ -1929,7 +1935,7 @@ function AsesorDashboardNormalPage({
           )}
         </div>
 
-        {showSsv&&currentUser?.email&&<SsvInbox email={currentUser.email} search={filters.buscar} from={filters.fechaDesde} to={filters.fechaHasta}/>}
+        {showSsv&&currentUser?.email&&<SsvInbox email={currentUser.email} search={filters.buscar} from={filters.fechaDesde} to={filters.fechaHasta} onNew={openSsvCapture}/>}
         <section className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
           {showSsv&&<h3 className="border-b border-gray-100 px-3 py-2 text-sm font-semibold text-gray-900">Precalificaciones y trámites en Mesa</h3>}
           <div className="overflow-x-auto px-2 py-1.5 sm:px-3 sm:py-2">
