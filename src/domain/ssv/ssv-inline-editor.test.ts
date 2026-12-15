@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {PDFDocument} from "pdf-lib";
 import {ssvFormatSections,generateSsvDraftPdf,readSsvDraftConsultant} from "./ssv-format-pdf";
-import {preparedType,preparedFilename,preparedDate,validFormatDate} from "./ssv-prepared";
+import {preparedType,preparedFilename,preparedDate,validFormatDate,partialPreparedFilename,recoverPreparedDate} from "./ssv-prepared";
 import {REQUIRED_DOCS,EMPTY_SSV} from "./ssv-ui";
 test("prepared format types never satisfy signed document requirements",()=>{
  assert.equal(REQUIRED_DOCS.length,7);
@@ -29,4 +29,10 @@ test("editable consultant name persists in the private PDF without changing the 
  assert.equal(await readSsvDraftConsultant(bytes),prefill.consultantName);
  assert.equal(await readSsvDraftConsultant(await generateSsvDraftPdf("privacidad",{form})),null);
  assert.equal(await readSsvDraftConsultant(await generateSsvDraftPdf("carta")),null);
+});
+
+test("partially filled document date is recoverable without forcing a date",()=>{
+ assert.equal(recoverPreparedDate(partialPreparedFilename("carta",""),"2026-12-15"),"");
+ assert.equal(recoverPreparedDate(partialPreparedFilename("privacidad","2026-12-16"),"2026-12-15"),"2026-12-16");
+ assert.equal(recoverPreparedDate(undefined,"2026-12-15"),"2026-12-15");
 });
