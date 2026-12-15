@@ -25,6 +25,7 @@ alter table storage.objects enable row level security;
 grant select,insert,update,delete on storage.objects to authenticated;
 \ir ../../supabase/migrations/20261215164749_ssv_document_intake.sql
 \ir ../../supabase/migrations/20261215172943_ssv_digital_checklist.sql
+\ir ../../supabase/migrations/20261215174636_ssv_inline_prepared_documents.sql
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
 insert into public.ssv_expedientes(organization_id,asesor_id,asesor_nombre,datos,consentimiento) values('10000000-0000-0000-0000-000000000001',auth.uid(),'ignored','{"nombre":"Test","fecha":"2026-12-15","broker":"Test","nss":"00000000000","celular":"0000000000","direccion":"Test","ocupacion":"Test","laboral":"activo","referencia1":"Test","tel1":"0000000000","referencia2":"Test","tel2":"0000000000","cuenta":"no","adeudo":"no","tarjeta":"no","comision":"20"}',true);
@@ -45,13 +46,23 @@ do $$begin
   raise exception 'fake document accepted';
  exception when others then if sqlerrm<>'Archivo no encontrado o incompatible' then raise; end if; end;
 end $$;
+-- Prepared draft is stored separately and cannot fulfill signed file requirements.
+insert into storage.objects(bucket_id,name,metadata) select 'ssv-documentos',id::text||'/privacidad_borrador/'||gen_random_uuid()::text||'.pdf','{"size":100,"mimetype":"application/pdf"}' from public.ssv_expedientes;
+insert into public.ssv_documentos(expediente_id,tipo,storage_path,nombre_original,mime_type,size_bytes)
+select e.id,'privacidad_borrador',o.name,'draft.pdf','application/pdf',100 from storage.objects o join public.ssv_expedientes e on e.id::text=split_part(o.name,'/',1) where split_part(o.name,'/',2)='privacidad_borrador';
+do $$begin
+ begin
+  update public.ssv_expedientes set estado='en_revision';
+  raise exception 'draft accepted as signed';
+ exception when others then if sqlerrm<>'Faltan documentos requeridos' then raise; end if; end;
+end$$;
 -- Test the same object metadata that Storage API supplies; not real files.
 insert into storage.objects(bucket_id,name,metadata)
 select 'ssv-documentos',e.id::text||'/'||t.tipo||'/'||gen_random_uuid()::text||case when t.tipo='evidencia' then '.jpg' else '.pdf' end,jsonb_build_object('size',100,'mimetype',case when t.tipo='evidencia' then 'image/jpeg' else 'application/pdf' end)
 from public.ssv_expedientes e cross join unnest(array['ine','afore','domicilio','validacion_ine','privacidad','carta','evidencia']) as t(tipo);
 insert into public.ssv_documentos(expediente_id,tipo,storage_path,nombre_original,mime_type,size_bytes)
-select e.id,split_part(o.name,'/',2),o.name,'test-file',o.metadata->>'mimetype',100 from storage.objects o join public.ssv_expedientes e on e.id::text=split_part(o.name,'/',1) where o.bucket_id='ssv-documentos';
-do $$begin if (select count(*) from public.ssv_documentos)<>7 then raise exception 'document registration failed'; end if; end$$;
+select e.id,split_part(o.name,'/',2),o.name,'test-file',o.metadata->>'mimetype',100 from storage.objects o join public.ssv_expedientes e on e.id::text=split_part(o.name,'/',1) where o.bucket_id='ssv-documentos' and split_part(o.name,'/',2)<>'privacidad_borrador';
+do $$begin if (select count(*) from public.ssv_documentos)<>8 then raise exception 'document registration failed'; end if; end$$;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000002',false);
 do $$begin if exists(select 1 from public.ssv_expedientes) or exists(select 1 from public.ssv_documentos) or exists(select 1 from storage.objects) then raise exception 'cross-advisor leak'; end if; end$$;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000004',false);
@@ -59,7 +70,7 @@ do $$begin if exists(select 1 from public.ssv_expedientes) or exists(select 1 fr
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000005',false);
 do $$begin if exists(select 1 from public.ssv_expedientes) or exists(select 1 from public.ssv_documentos) or exists(select 1 from storage.objects) then raise exception 'inactive user leak'; end if; end$$;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000003',false);
-do $$begin if (select count(*) from public.ssv_expedientes)<>1 or (select count(*) from public.ssv_documentos)<>7 or (select count(*) from storage.objects)<>7 then raise exception 'admin cannot review draft files'; end if; end$$;
+do $$begin if (select count(*) from public.ssv_expedientes)<>1 or (select count(*) from public.ssv_documentos)<>8 or (select count(*) from storage.objects)<>8 then raise exception 'admin cannot review draft files'; end if; end$$;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
 do $$begin
  if exists(select 1 from public.ssv_documentos where tipo='checklist') then raise exception 'PDF checklist must not be needed'; end if;
