@@ -5,7 +5,7 @@ import {ssvFormatSections} from "@/domain/ssv/ssv-format-pdf";
 import {preparedFilename,recoverPreparedDate,validFormatDate,type EditableFormat,type FormatDraft} from "@/domain/ssv/ssv-prepared";
 import type {SsvForm} from "@/domain/ssv/ssv-ui";
 
-export function SsvInlineEditor({tipo,form,editable,disabled,savedName,savedPath,pendingDraft,onChange,onSave,onDraftChange}:{tipo:EditableFormat;form:SsvForm;editable:boolean;disabled:boolean;savedName?:string;savedPath?:string;pendingDraft?:FormatDraft;onChange:(key:"nombre"|"comision",v:string)=>void;onSave:(tipo:EditableFormat,file:File)=>Promise<boolean>;onDraftChange:(tipo:EditableFormat,draft:FormatDraft)=>void}){
+export function SsvInlineEditor({tipo,form,editable,disabled,activationRequired=false,activationDisabled=false,onActivate,savedName,savedPath,pendingDraft,onChange,onSave,onDraftChange}:{tipo:EditableFormat;form:SsvForm;editable:boolean;disabled:boolean;activationRequired?:boolean;activationDisabled?:boolean;onActivate?:()=>boolean;savedName?:string;savedPath?:string;pendingDraft?:FormatDraft;onChange:(key:"nombre"|"comision",v:string)=>void;onSave:(tipo:EditableFormat,file:File)=>Promise<boolean>;onDraftChange:(tipo:EditableFormat,draft:FormatDraft)=>void}){
  const [open,setOpen]=useState(false);
  const [date,setDate]=useState(()=>pendingDraft?.date??recoverPreparedDate(savedName,form.fecha||new Intl.DateTimeFormat("en-CA",{timeZone:"America/Monterrey",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())));
  useEffect(()=>{if(pendingDraft)setDate(pendingDraft.date);else if(savedName)setDate(recoverPreparedDate(savedName,form.fecha));},[savedName,pendingDraft]);
@@ -51,7 +51,7 @@ export function SsvInlineEditor({tipo,form,editable,disabled,savedName,savedPath
  }
  if(!editable)return <p className="mt-2 text-xs text-slate-500">Consulta el formato preparado y el archivo firmado por separado.</p>;
  return <div className="mt-3">
-  <button type="button" disabled={disabled||generating} aria-expanded={open} className="rounded-lg bg-teal-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40" onClick={()=>setOpen(x=>!x)}>{open?"Cerrar editor":savedName?"Editar documento":"Preparar documento aquí"}</button>
+  <button type="button" disabled={(activationRequired?activationDisabled:disabled)||generating} aria-describedby={activationRequired?"ssv-document-authorization":undefined} aria-expanded={open} className="rounded-lg bg-teal-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40" onClick={()=>{if(activationRequired&&!onActivate?.())return;setOpen(x=>!x);}}>{open?"Cerrar editor":activationRequired?"Confirmar y preparar":savedName?"Editar documento":"Preparar documento aquí"}</button>
   {open&&<div className="mt-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:p-4">
    <div className="flex flex-wrap items-center justify-between gap-1"><h4 className="font-semibold text-sm">Completa los datos</h4><span className="text-xs text-slate-500">PDF automático</span></div><p className="mt-1 text-xs text-slate-600">Nombre del cliente y comisión se toman del checklist.</p>
    <div className="mt-3 grid gap-x-3 gap-y-3 sm:grid-cols-2">

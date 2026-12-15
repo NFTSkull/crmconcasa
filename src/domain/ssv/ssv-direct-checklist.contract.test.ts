@@ -103,3 +103,15 @@ test("dashboard opens SSV in place without waiting for a route request",()=>{
  assert.match(source,/if\(onExit\)onExit\(\);else if\(directEntry\)router\.push\(back\)/);
  assert.match(source,/if\(directEntry&&!admin&&!onExit\)/);
 });
+
+test("first document action explicitly authorizes capture without a trip to the header",()=>{
+ assert.match(source,/const canChooseDocument=canWrite\|\|canActivate/);
+ assert.match(source,/id="ssv-document-authorization"/);
+ assert.match(source,/disabled=\{!canChooseDocument\|\|!!busy\}/);
+ assert.match(source,/onClick=\{e=>\{if\(needsAuthorization&&!authorizeCapture\(\)\)e\.preventDefault\(\);\}\}/);
+ assert.match(source,/onActivate=\{authorizeCapture\}/);
+ const editor=readFileSync("src/components/ssv/SsvInlineEditor.tsx","utf8");
+ assert.match(editor,/activationRequired\?"Confirmar y preparar"/);
+ assert.match(editor,/if\(activationRequired&&!onActivate\?\.\(\)\)return/);
+ assert.match(source,/consentimiento:authorized/);
+});
