@@ -180,8 +180,8 @@ export default function SsvWorkspace({initialMode,initialCaseId,sourceId,directE
     if(r.error||!r.data)throw Error("No se pudo crear el expediente.");
     savedId=r.data.id;savedAt=r.data.updated_at;
     // Preserve the identity of the saved draft across a browser reload, without remounting the form.
-    if(directEntry&&!admin)window.history.replaceState(window.history.state,"","/asesor/ssv?expediente="+encodeURIComponent(savedId!));
     setCases(rows=>[r.data as CaseRow,...rows.filter(x=>x.id!==r.data.id)]);setSelected(savedId!);setCreating(false);
+    if(directEntry&&!admin){try{window.history.replaceState(window.history.state,"","/asesor/ssv?expediente="+encodeURIComponent(savedId!));}catch{/* The saved draft is still available in Mis expedientes. */}}
    }else if(c){
     const r=await client.from("ssv_expedientes").update({datos:data}).eq("id",c.id).eq("estado",c.estado).eq("updated_at",c.updated_at).select("id,asesor_nombre,datos,estado,observaciones_admin,created_at,updated_at,consentimiento").single();
     if(r.error||!r.data)throw Error(send?"No se pudo enviar. Revisa requisitos y estado.":"No se guardó; actualiza el estado del expediente.");
