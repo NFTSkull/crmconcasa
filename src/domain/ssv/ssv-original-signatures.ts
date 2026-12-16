@@ -14,7 +14,7 @@ export function signatureFields(kind:SignatureKind,form:Partial<SsvForm>,consult
  return [
  {page:0,x:374.2,y:121,w:19.6,text:valid?day:""},
  {page:0,x:409,y:121,w:89,text:valid?months[Number(month)-1]:""},
- {page:0,x:529,y:121,w:14,text:valid&&year.startsWith("202")?year.slice(3):""},
+ {page:0,x:528.6,y:122.65,w:5.5,text:valid&&year.startsWith("202")?year.slice(3):""},
  {page:0,x:253.5,y:317,w:25.8,text:form.comision??""},
  {page:1,x:87,y:135,w:207,text:form.nombre??""},
  {page:1,x:317,y:135,w:207,text:consultant??form.asesor??""}
