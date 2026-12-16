@@ -133,3 +133,5 @@ test("send snapshots persisted checklist fields before transitioning to review",
  assert.match(source,/<SsvPrivatePreview path=\{checklistSnapshot.storage_path\}/);
  assert.match(source,/queueFile\(tipo:DocId,file:File\)[\s\S]*?tipo==="checklist"/);
 });
+
+test("privacy workflow requires physical signature and keeps draft download distinct",()=>{assert.match(source,/Firma presencial obligatoria/);assert.match(source,/Aviso_Privacidad_REFERENCIA_NO_FIRMAR.pdf/);assert.match(source,/Subir aviso firmado y escaneado/);assert.match(source,/Admin recibe el checklist original lleno/);});
