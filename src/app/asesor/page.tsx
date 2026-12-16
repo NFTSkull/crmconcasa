@@ -521,7 +521,10 @@ function AsesorDashboardNormalPage({
   const liderRepo = useAsesorLiderRepo();
   const router = useRouter();
   const [ssvCaptureOpen,setSsvCaptureOpen]=useState(false);
-  const openSsvCapture=()=>{setSsvCaptureOpen(true);window.scrollTo(0,0);};
+  const [ssvCaptureMounted,setSsvCaptureMounted]=useState(false);
+  const [ssvNewRequest,setSsvNewRequest]=useState(0);
+  const openSsvCapture=()=>{setSsvCaptureMounted(true);setSsvCaptureOpen(true);window.scrollTo(0,0);};
+  const newSsvCapture=()=>{setSsvNewRequest(x=>x+1);openSsvCapture();};
   const closeSsvCapture=()=>{setSsvCaptureOpen(false);window.scrollTo(0,0);};
   const [filters, setFilters] = useState<AsesorFiltersState>(INITIAL_FILTERS);
   const [buscarDebounced, setBuscarDebounced] = useState("");
@@ -1473,10 +1476,10 @@ function AsesorDashboardNormalPage({
     );
   }
 
-  if(ssvCaptureOpen)return <SsvWorkspace initialMode="asesor" directEntry onExit={closeSsvCapture} dashboardSession={currentUser}/>;
-
   return (
-    <div className="min-h-screen bg-gray-50">
+    <>
+    {ssvCaptureMounted&&<div key={currentUser.email} hidden={!ssvCaptureOpen}><SsvWorkspace initialMode="asesor" directEntry onExit={closeSsvCapture} dashboardSession={currentUser} visible={ssvCaptureOpen} requestNew={ssvNewRequest}/></div>}
+    {!ssvCaptureOpen&&<div className="min-h-screen bg-gray-50">
       <header className="border-b border-gray-200 bg-white px-3 py-3 sm:px-4">
         <div className="mx-auto flex max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-base font-semibold text-gray-900 sm:text-lg">
@@ -1935,7 +1938,7 @@ function AsesorDashboardNormalPage({
           )}
         </div>
 
-        {showSsv&&currentUser?.email&&<SsvInbox email={currentUser.email} search={filters.buscar} from={filters.fechaDesde} to={filters.fechaHasta} onNew={openSsvCapture}/>}
+        {showSsv&&currentUser?.email&&<SsvInbox email={currentUser.email} search={filters.buscar} from={filters.fechaDesde} to={filters.fechaHasta} onNew={newSsvCapture}/>}
         <section className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
           {showSsv&&<h3 className="border-b border-gray-100 px-3 py-2 text-sm font-semibold text-gray-900">Precalificaciones y trámites en Mesa</h3>}
           <div className="overflow-x-auto px-2 py-1.5 sm:px-3 sm:py-2">
@@ -2241,7 +2244,8 @@ function AsesorDashboardNormalPage({
           ) : null}
         </section>
       </main>
-    </div>
+    </div>}
+    </>
   );
 }
 
