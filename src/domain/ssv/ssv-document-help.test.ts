@@ -6,7 +6,7 @@ import {SSV_DOCUMENTS,EMPTY_SSV} from "./ssv-ui";
 import {generateSsvDraftPdf,ssvFormatSections} from "./ssv-format-pdf";
 test("every document has guidance; external links target official portals only",()=>{
  assert.equal(Object.keys(SSV_DOCUMENT_HELP).length,SSV_DOCUMENTS.length);
- const hosts=new Set(["www.aforeweb.com.mx","www.consar.gob.mx","listanominal.ine.mx","micuenta.infonavit.org.mx"]);
+ const hosts=new Set(["listanominal.ine.mx","micuenta.infonavit.org.mx"]);
  for(const d of SSV_DOCUMENTS){assert.ok(SSV_DOCUMENT_HELP[d.id].instruction);for(const l of SSV_DOCUMENT_HELP[d.id].links??[]){const u=new URL(l.url);assert.equal(u.protocol,"https:");assert.ok(hosts.has(u.hostname));assert.equal(u.search.includes("nss"),false);}}
 });
 test("privacy draft prefill changes only name/date and never signs or substitutes legal details",async()=>{
@@ -29,3 +29,5 @@ test("checklist draft uses existing data and keeps document checks manual",async
  assert.doesNotMatch(all,/Contraseña portal Infonavit:/i);
  const pdf=await PDFDocument.load(await generateSsvDraftPdf("checklist",{form}));assert.ok(pdf.getPageCount()>0);
 });
+
+test("Afore guidance has no external links",()=>{assert.equal(SSV_DOCUMENT_HELP.afore.links,undefined);assert.match(SSV_DOCUMENT_HELP.afore.instruction,/último trimestre/);});
