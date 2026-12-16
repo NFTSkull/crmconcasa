@@ -37,7 +37,8 @@ test("first save explicitly confirms authorization; selected files remain local 
 
 test("autosave stays in draft, flushes on navigation, and never writes personal data to browser storage",()=>{
  assert.match(source,/window\.setTimeout\(\(\)=>\{void save\(false\)/);
- assert.match(source,/if\(hasChanges&&!\(await save\(\)\)\)return false/);
+ assert.match(source,/if\(hasChanges&&decision!=="discard"\)/);
+ assert.match(source,/await save\(false,undefined,decision==="save"&&needsAuthorization\)/);
  assert.match(source,/saveLock\.current=true/);
  assert.match(source,/setAutoPaused\(true\)/);
  assert.match(source,/pendingDrafts/);
@@ -50,7 +51,7 @@ test("SSV opens directly, validates precalification ownership and resumes existi
  assert.match(source,/exp\.base\.asesorProfileId!==profile\.id/);
  assert.match(source,/exp\.base\.programa\.trim\(\)\.toLowerCase\(\)!=="subcuenta"/);
  assert.match(source,/matches\.length===1\)\{open\(matches\[0\]\)/);
- assert.match(source,/if\(directEntry\)router\.push\(back\)/);
+ assert.match(source,/if\(directEntry\|\|destination==="crm"\)router\.push\(back\)/);
  const inbox=readFileSync("src/components/ssv/SsvInbox.tsx","utf8");
  assert.match(inbox,/\.eq\("asesor_id",auth\.data\.user\.id\)/);
  assert.match(inbox,/\/asesor\/ssv\?expediente=/);
@@ -101,7 +102,7 @@ test("dashboard opens SSV in place without waiting for a route request",()=>{
  assert.match(dashboard,/onExit=\{closeSsvCapture\} dashboardSession=\{currentUser\}/);
  assert.match(source,/props\.dashboardSession\?<SsvWorkspaceContent/);
  assert.match(source,/client\.auth\.getUser\(\)/);
- assert.match(source,/if\(onExit\)onExit\(\);else if\(directEntry\)router\.push\(back\)/);
+ assert.match(source,/if\(onExit\)onExit\(\);else if\(directEntry\|\|destination==="crm"\)router\.push\(back\)/);
  assert.match(source,/if\(directEntry&&!admin&&!onExit\)/);
 });
 
@@ -142,4 +143,16 @@ test("complete first send avoids a separate save and admin package is restricted
  assert.match(source,/selectSsvPackage\(list\.data\)/);
  assert.match(source,/storage\.from\("ssv-documentos"\)\.download\(item\.doc\.storage_path\)/);
  assert.match(source,/Descargar expediente completo \(ZIP\)/);
+});
+
+test("both return actions share the same guarded exit; no forced consent or silent discard",()=>{
+ assert.match(source,/void closeDetail\("crm"\)/);
+ assert.match(source,/onClick=\{\(\)=>void closeDetail\(\)\}>Mis expedientes/);
+ assert.match(source,/if\(needsAuthorization&&decision==="ask"\)\{offerExit\(destination\);return false;\}/);
+ assert.match(source,/await save\(false,undefined,decision==="save"&&needsAuthorization\)/);
+ assert.match(source,/closeDetail\(exitIntent,"discard"\)/);
+ assert.match(source,/closeDetail\(exitIntent,"save"\)/);
+ assert.match(source,/onClick=\{\(\)=>setExitIntent\(null\)\}/);
+ assert.match(source,/autoPaused\|\|!hasChanges\|\|exitIntent/);
+ assert.match(source,/if\(onExit\)onExit\(\);else if\(directEntry\|\|destination==="crm"\)router\.push\(back\)/);
 });
