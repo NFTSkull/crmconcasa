@@ -110,8 +110,7 @@ test("all fields and file selection are available before the first explicit save
  assert.match(source,/const disabled=!canEdit\|\|!!busy\|\|Boolean\(opt.readOnly\)/);
  assert.match(source,/if\(!canEdit\|\|busy\|\|saveLock.current\|\|tipo==="checklist"\)/);
  assert.match(source,/disabled=\{!canEdit\|\|!!busy\}/);
- assert.match(source,/stagedOnly=\{needsAuthorization\}/);
- assert.match(source,/if\(needsAuthorization\)\{setQueued/);
+ assert.match(source,/<SsvOriginalSignature/);
  assert.match(source,/if\(needsAuthorization&&!confirmAuthorization\)/);
  assert.match(source,/onClick=\{\(\)=>void save\(false,undefined,true\)\}/);
  assert.match(source,/if\(!canWrite\|\|!profile\|\|loading/);
@@ -134,7 +133,7 @@ test("send snapshots persisted checklist fields before transitioning to review",
  assert.match(source,/queueFile\(tipo:DocId,file:File\)[\s\S]*?tipo==="checklist"/);
 });
 
-test("privacy workflow requires physical signature and keeps draft download distinct",()=>{assert.match(source,/Firma presencial obligatoria/);assert.match(source,/Aviso_Privacidad_REFERENCIA_NO_FIRMAR.pdf/);assert.match(source,/Subir aviso firmado y escaneado/);assert.match(source,/Admin recibe el checklist original lleno/);});
+test("both signed forms use originals and require physical signatures",()=>{const original=readFileSync("src/components/ssv/SsvOriginalSignature.tsx","utf8");assert.match(original,/Firma presencial obligatoria/);assert.match(original,/Aviso_Privacidad_Original_REFERENCIA.pdf/);assert.match(original,/Carta_Compromiso_Original.pdf/);assert.match(original,/No firmar hasta su aprobación/);assert.match(source,/Subir PDF firmado/);assert.match(source,/Admin recibe el checklist original lleno/);assert.doesNotMatch(source,/<SsvInlineEditor/);});
 
 test("complete first send avoids a separate save and admin package is restricted",()=>{
  assert.match(source,/onClick=\{\(\)=>void save\(true,undefined,true\)\}/);
