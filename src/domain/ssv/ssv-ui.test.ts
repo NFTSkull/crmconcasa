@@ -38,3 +38,5 @@ test("actionable pending fields preserve the canonical validation and cover ever
  assert.ok(missingFields({...DEMO_CASE.form,saldo:"250000",fechaSaldo:""}).some(x=>x.key==="fechaSaldo"));
  assert.ok(missingFields({...DEMO_CASE.form,saldo:"-5"}).some(x=>x.key==="saldo"));
 });
+
+test("pending fields follow visible form order",()=>{assert.equal(missingFields(EMPTY_SSV)[0]?.key,"nombre");assert.equal(missingFields({...DEMO_CASE.form,nss:"",broker:""})[0]?.key,"nss");});
