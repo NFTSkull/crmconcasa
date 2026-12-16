@@ -135,3 +135,12 @@ test("send snapshots persisted checklist fields before transitioning to review",
 });
 
 test("privacy workflow requires physical signature and keeps draft download distinct",()=>{assert.match(source,/Firma presencial obligatoria/);assert.match(source,/Aviso_Privacidad_REFERENCIA_NO_FIRMAR.pdf/);assert.match(source,/Subir aviso firmado y escaneado/);assert.match(source,/Admin recibe el checklist original lleno/);});
+
+test("complete first send avoids a separate save and admin package is restricted",()=>{
+ assert.match(source,/onClick=\{\(\)=>void save\(true,undefined,true\)\}/);
+ assert.match(source,/ssv-send-consent/);
+ assert.match(source,/if\(!client\|\|!admin\|\|!allowed\|\|!profile\|\|!c\|\|c\.estado!=="integrado"/);
+ assert.match(source,/selectSsvPackage\(list\.data\)/);
+ assert.match(source,/storage\.from\("ssv-documentos"\)\.download\(item\.doc\.storage_path\)/);
+ assert.match(source,/Descargar expediente completo \(ZIP\)/);
+});
