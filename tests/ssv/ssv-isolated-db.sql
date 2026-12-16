@@ -93,7 +93,7 @@ do $$begin
   update public.ssv_expedientes set datos=datos-'nombre',estado='en_revision';
   raise exception 'incomplete digital checklist accepted';
  exception when others then if sqlerrm<>'Faltan datos requeridos' then raise; end if; end;
-end$;
+end$$;
 -- The CRM now generates the filled checklist before sending. Exercise existing private storage and metadata policies.
 insert into storage.objects(bucket_id,name,metadata)
 select 'ssv-documentos',id::text||'/checklist/'||gen_random_uuid()::text||'.pdf','{"size":100,"mimetype":"application/pdf"}' from public.ssv_expedientes;
@@ -101,14 +101,14 @@ insert into public.ssv_documentos(expediente_id,tipo,storage_path,nombre_origina
 select e.id,'checklist',o.name,'ConCasa_Checklist_SSV_Integrado.pdf','application/pdf',100
 from storage.objects o join public.ssv_expedientes e on e.id::text=split_part(o.name,'/',1) where o.bucket_id='ssv-documentos' and split_part(o.name,'/',2)='checklist';
 update public.ssv_expedientes set estado='en_revision';
-do $begin if (select estado from public.ssv_expedientes)<>'en_revision' then raise exception 'submission failed'; end if;
+do $$begin if (select estado from public.ssv_expedientes)<>'en_revision' then raise exception 'submission failed'; end if;
  update public.ssv_expedientes set datos='{}'; if found then raise exception 'advisor modified submitted case'; end if;
 end$$;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000003',false);
-do $begin
+do $$begin
  if (select count(*) from public.ssv_documentos where tipo='checklist' and nombre_original='ConCasa_Checklist_SSV_Integrado.pdf')<>1 then raise exception 'admin cannot see generated checklist'; end if;
  if (select count(*) from storage.objects where split_part(name,'/',2)='checklist')<>1 then raise exception 'admin cannot read generated checklist object'; end if;
-end$;
+end$$;
 update public.ssv_expedientes set estado='correccion',observaciones_admin='Replace scan';
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
 do $$begin if (select estado from public.ssv_expedientes)<>'correccion' then raise exception 'correction not visible'; end if; end$$;
