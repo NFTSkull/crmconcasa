@@ -72,6 +72,7 @@ function SsvWorkspaceContent({initialMode,initialCaseId,sourceId,directEntry=fal
  const [failure,setFailure]=useState("");
  const [busy,setBusy]=useState("");
  const [notice,setNotice]=useState("");
+ const [exitIntent,setExitIntent]=useState<"list"|"crm"|null>(null);
  const [selected,setSelected]=useState<string|null>(null);
  const [creating,setCreating]=useState(freshEntry);
  const [authorized,setAuthorized]=useState(false);
@@ -145,10 +146,21 @@ function SsvWorkspaceContent({initialMode,initialCaseId,sourceId,directEntry=fal
    }catch(e){if(active){entryStarted.current=true;setEntryError(e instanceof Error?e.message:"No se pudo cargar la precalificación.");}}})();
   return()=>{active=false;};
  },[admin,directEntry,profile,loading,initialCaseId,sourceId,expedientesRepo,router,back,cases]);
- async function closeDetail(){
-  if(busy||saveLock.current)return false;
-  if(hasChanges&&!(await save()))return false;
-  setSelected(null);setCreating(false);setAuthorized(false);setQueued({});setPendingDrafts({});setAutoPaused(false);setDirty(false);setNotice("");if(onExit)onExit();else if(directEntry)router.push(back);return true;
+ function offerExit(destination:"list"|"crm"){
+  setExitIntent(destination);
+  window.scrollTo({top:0,behavior:"auto"});
+ }
+ async function closeDetail(destination:"list"|"crm"="list",decision:"ask"|"save"|"discard"="ask"){
+  if(busy||saveLock.current){setNotice("Hay una operación en curso. Vuelve a intentar cuando termine.");return false;}
+  if(hasChanges&&decision!=="discard"){
+   // Leaving is not consent. A new, unconfirmed draft needs an explicit choice.
+   if(needsAuthorization&&decision==="ask"){offerExit(destination);return false;}
+   if(!(await save(false,undefined,decision==="save"&&needsAuthorization))){
+    offerExit(destination);return false;
+   }
+  }
+  setExitIntent(null);setSelected(null);setCreating(false);setAuthorized(false);setQueued({});setPendingDrafts({});setAutoPaused(false);setDirty(false);setNotice("");
+  if(onExit)onExit();else if(directEntry||destination==="crm")router.push(back);return true;
  }
  async function queueFile(tipo:DocId,file:File){
   if(!canEdit||busy||saveLock.current||tipo==="checklist")return;
@@ -232,7 +244,7 @@ function SsvWorkspaceContent({initialMode,initialCaseId,sourceId,directEntry=fal
   finally{saveLock.current=false;setBusy("");}
  }
  useEffect(()=>{
-  if(!canWrite||!profile||loading||busy||autoPaused||!hasChanges)return;
+  if(!canWrite||!profile||loading||busy||autoPaused||!hasChanges||exitIntent)return;
   const timer=window.setTimeout(()=>{void save(false);},1600);
   return ()=>window.clearTimeout(timer);
  });
@@ -290,9 +302,10 @@ function SsvWorkspaceContent({initialMode,initialCaseId,sourceId,directEntry=fal
  if((currentUser!==undefined&&!allowed)||!client||!isSupabaseAuthEnabled())return <main className="p-8"><Link href={back}>Volver al panel</Link><p>Se requiere una sesión autorizada de ConCasa.</p></main>;
  if(directEntry&&!detailOpen)return <main className="mx-auto max-w-3xl p-6"><Link href={back} className="font-semibold text-teal-800">← Mis expedientes</Link><p className="mt-4 text-sm" role={entryError||failure?"alert":"status"}>{entryError||failure||"Abriendo expediente SSV…"}</p></main>;
  return <main className="min-h-screen bg-slate-50 pb-16 text-slate-900">
- <header className="border-b bg-white"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4"><Link href={back} onClick={event=>{if(onExit){event.preventDefault();void closeDetail();return;}if(busy||saveLock.current){event.preventDefault();return;}if(hasChanges){event.preventDefault();void save().then(ok=>{if(ok)router.push(back);});}}} className="text-sm font-semibold text-teal-800">← Volver al CRM</Link><span className="text-sm font-semibold">ConCasa / {admin?"Administración":"Asesor"}</span></div></header>
+ <header className="border-b bg-white"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4"><Link href={back} onClick={event=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;if(detailOpen||onExit){event.preventDefault();void closeDetail("crm");}}} className="text-sm font-semibold text-teal-800">← Volver al CRM</Link><span className="text-sm font-semibold">ConCasa / {admin?"Administración":"Asesor"}</span></div></header>
  <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
  <div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-widest text-teal-800">Gestión de expedientes</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Recuperación de subcuenta de vivienda</h1><p className="mt-1 text-sm text-slate-500">{admin?"Consulta los expedientes y archivos que integran los asesores.":"Integra los datos del checklist y adjunta los documentos del cliente."}</p></div><div className="flex flex-wrap gap-2">{!directEntry&&<button className={secondary} disabled={loading||!!busy} onClick={()=>{if(detailOpen){void closeDetail().then(ok=>{if(ok)void load();});}else void load();}}>Actualizar</button>}{!admin&&!detailOpen&&<button className={primary} disabled={!profile||loading||!!busy} onClick={()=>newCase()}>+ Nuevo expediente</button>}{detailOpen&&<button className={secondary} disabled={!!busy} onClick={()=>void closeDetail()}>Mis expedientes</button>}</div></div>
+ {exitIntent&&detailOpen&&<section aria-label="Cambios sin guardar" className="rounded-xl border border-slate-300 bg-white p-4 shadow-sm"><h2 className="text-sm font-semibold text-slate-950">¿Guardar antes de volver?</h2><p className="mt-1 text-sm text-slate-600">Puedes guardar tu avance y retomarlo después, o volver sin guardar los cambios pendientes.</p>{needsAuthorization&&<p className="mt-2 text-xs text-slate-600">{firstSaveNote}</p>}<div className="mt-3 flex flex-wrap gap-2"><button type="button" className={primary} disabled={!canEdit||!!busy} onClick={()=>void closeDetail(exitIntent,"save")}>{needsAuthorization?"Confirmar, guardar y volver":"Guardar y volver"}</button><button type="button" className={secondary} disabled={!!busy} onClick={()=>void closeDetail(exitIntent,"discard")}>Volver sin guardar</button><button type="button" className="px-3 py-2 text-sm font-semibold text-slate-600 underline" disabled={!!busy} onClick={()=>setExitIntent(null)}>Continuar editando</button></div></section>}
  {detailOpen&&notice&&<p role="status" className="rounded-lg border border-slate-200 bg-white p-3 text-sm" aria-live="polite">{notice}</p>}
  {failure&&<div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-white p-4 text-sm text-red-800"><p>{failure}</p><button type="button" className={secondary} disabled={loading||!!busy} onClick={()=>void load()}>Reintentar</button></div>}
  {!detailOpen&&<><div className="grid grid-cols-2 gap-3 md:grid-cols-4">{(Object.keys(SSV_STATUS) as CaseStatus[]).map(s=><button key={s} className={"rounded-xl border bg-white p-4 text-left "+(filter===s?"border-teal-700":"border-slate-200")} onClick={()=>setFilter(filter===s?"todos":s)}><p className="text-xs font-medium text-slate-500">{SSV_STATUS[s]}</p><p className="mt-1 text-2xl font-bold">{loading||failure?"—":cases.filter(x=>x.estado===s).length}</p></button>)}</div>
