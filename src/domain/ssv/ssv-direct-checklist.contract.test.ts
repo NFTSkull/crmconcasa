@@ -97,7 +97,7 @@ test("new checklist renders its blank form before profile hydration and avoids i
 test("dashboard opens SSV in place without waiting for a route request",()=>{
  const dashboard=readFileSync("src/app/asesor/page.tsx","utf8");
  assert.match(dashboard,/import SsvWorkspace from/);
- assert.match(dashboard,/if\(ssvCaptureOpen\)return <SsvWorkspace/);
+ assert.match(dashboard,/ssvCaptureMounted&&<div key=\{currentUser.email\} hidden=\{!ssvCaptureOpen\}><SsvWorkspace/);
  assert.match(dashboard,/event\.preventDefault\(\);openSsvCapture\(\);/);
  assert.match(dashboard,/onExit=\{closeSsvCapture\} dashboardSession=\{currentUser\}/);
  assert.match(source,/props\.dashboardSession\?<SsvWorkspaceContent/);
@@ -113,7 +113,7 @@ test("all fields and file selection are available before the first explicit save
  assert.match(source,/disabled=\{!canEdit\|\|!!busy\}/);
  assert.match(source,/<SsvOriginalSignature/);
  assert.match(source,/if\(needsAuthorization&&!confirmAuthorization\)/);
- assert.match(source,/onClick=\{\(\)=>void save\(false,undefined,true\)\}/);
+ assert.match(source,/onClick=\{\(\)=>\{setAuthorized\(true\);setAutoPaused\(false\);\}\}/);
  assert.match(source,/if\(!canWrite\|\|!profile\|\|loading/);
  assert.doesNotMatch(source,/Iniciar captura|Confirmar y adjuntar|authorizeCapture/);
  const editor=readFileSync("src/components/ssv/SsvInlineEditor.tsx","utf8");
@@ -155,4 +155,27 @@ test("both return actions share the same guarded exit; no forced consent or sile
  assert.match(source,/onClick=\{\(\)=>setExitIntent\(null\)\}/);
  assert.match(source,/autoPaused\|\|!hasChanges\|\|exitIntent/);
  assert.match(source,/if\(onExit\)onExit\(\);else if\(directEntry\|\|destination==="crm"\)router\.push\(back\)/);
+});
+
+test("SSV resumes the latest saved draft and queries its files only",()=>{
+ assert.match(source,/\.eq\("asesor_id",p\.data\.id\)\.in\("estado",\["borrador","correccion"\]\)\.order\("updated_at",\{ascending:false\}\)/);
+ assert.match(source,/const row=rows\[0\]/);
+ assert.match(source,/await readCaseDocs\(row\.id\);setDocs\(files\);hydrateRow\(row\)/);
+ assert.match(source,/\.eq\("expediente_id",id\)/);
+ assert.match(source,/Mis borradores/);
+ assert.match(source,/Crear expediente nuevo/);
+ assert.match(source,/setSessionDrafts\(prev=>/);
+ assert.match(source,/activeLocalKey\.current=draft\.key/);
+ assert.match(source,/if\(onExit&&decision==="ask"\)/);
+ assert.match(source,/if\(hasChanges&&!needsAuthorization\)await save\(\)/);
+ assert.match(source,/if\(sessionDrafts\.length&&decision!=="discard"\)/);
+ assert.match(source,/if\(!hasChanges&&!busy&&!sessionDrafts\.length\)return/);
+ assert.match(source,/if\(tipo==="privacidad"&&needsAuthorization\)setAuthorized\(true\)/);
+ assert.match(source,/Al adjuntar el aviso vigente firmado, confirmas/);
+ assert.doesNotMatch(source,/Confirmar y guardar borrador/);
+ const dashboard=readFileSync("src/app/asesor/page.tsx","utf8");
+ const inbox=readFileSync("src/components/ssv/SsvInbox.tsx","utf8");
+ assert.match(dashboard,/draftRequest=\{ssvDraftRequest\}/);
+ assert.match(dashboard,/onNew=\{newSsvCapture\} onOpen=\{openSsvDraft\}/);
+ assert.match(inbox,/event\.preventDefault\(\);onOpen\(r\.id\)/);
 });
