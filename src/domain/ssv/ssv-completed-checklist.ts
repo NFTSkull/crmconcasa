@@ -1,51 +1,51 @@
 import type {SsvForm} from "./ssv-ui";
-import type {PDFFont,PDFPage} from "pdf-lib";
+import type {PDFFont} from "pdf-lib";
+import {ORIGINAL_CHECKLIST_PDF_BASE64} from "./ssv-original-template";
 
-type Cell={label:string;value:string};
-type Section={title:string;rows:Cell[][]};
-const cell=(label:string,value?:string):Cell=>({label,value:value?.trim()??""});
-const choice=(actual:string|undefined,options:readonly [string,string][])=>options.map(([v,label])=>(actual===v?"[X] ":"[  ] ")+label).join("     ");
-const yn=(v?:string)=>choice(v,[["no","No"],["si","Sí"]]);
-const date=(v?:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v??"")?v!.split("-").reverse().join("/"):v??"";
-
-// Layout and labels follow the supplied Checklist_Recupera_SSV Word form.
-// Never include a credential field. All optional values remain optional.
-export function completedChecklistSections(f:Partial<SsvForm>):Section[]{
- return [
- {title:"",rows:[
-  [cell("Fecha de entrega",date(f.fecha))],
-  [cell("Gerencia / Broker",f.broker)],
-  [cell("Asesor",f.asesor)],
-  [cell("Comisión a cobrar (%)",f.comision)]
- ]},
- {title:"DATOS GENERALES DEL DERECHOHABIENTE",rows:[
-  [cell("Nombre completo",f.nombre)],
-  [cell("Número de Seguridad Social",f.nss)],
-  [cell("Número celular",f.celular),cell("Teléfono fijo",f.fijo)],
-  [cell("Dirección",f.direccion)],
-  [cell("Ocupación",f.ocupacion)],
-  [cell("Situación laboral",choice(f.laboral,[["activo","Activo"],["inactivo","Inactivo"]]))]
- ]},
- {title:"REFERENCIAS PERSONALES",rows:[
-  [cell("1. Nombre",f.referencia1),cell("Tel.",f.tel1)],
-  [cell("2. Nombre",f.referencia2),cell("Tel.",f.tel2)]
- ]},
- {title:"INFORMACIÓN DE CUENTA HSBC",rows:[
-  [cell("¿Tuvo o tiene cuenta en HSBC?",yn(f.cuenta))],
-  [cell("¿Tuvo o tiene adeudo en HSBC?",yn(f.adeudo))],
-  [cell("¿Cuenta con tarjeta física?",yn(f.tarjeta))],
-  [cell("Tipo de cuenta",choice(f.cuenta==="si"?f.tipo:undefined,[["Nómina","Nómina"],["One","One"],["Flexible","Flexible"],["Premier","Premier"],["Otra","Otra"],["Digital","Digital"]]))],
-  [cell("Especificar otra",f.cuenta==="si"&&f.tipo==="Otra"?f.otra:"")]
- ]},
- ...(f.saldo?.trim()||f.fechaSaldo?.trim()?[{title:"SALDO INFORMADO (OPCIONAL)",rows:[[cell("Saldo SSV (MXN)",f.saldo),cell("Fecha de consulta",date(f.fechaSaldo))]]}]:[]),
- {title:"COMENTARIOS",rows:[[cell("",f.comentarios)]]}
- ];
+// Coordinates measured directly on the original Word-to-PDF export (US Letter).
+// All coordinates below are from the top-left of the original sheet in points.
+type Box={label:string;value:string;x:number;y:number;w:number;h:number};
+type Mark={x:number;y:number};
+const value=(v?:string)=>v?.trim()??"";
+const date=(v?:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v??"")?v!.split("-").reverse().join("/"):value(v);
+export function checklistPlacement(f:Partial<SsvForm>){
+ const boxes:Box[]=[];
+ const marks:Mark[]=[];
+ const add=(label:string,v:string|undefined,x:number,y:number,w:number,h=17)=>boxes.push({label,value:value(v),x,y,w,h});
+ add("Fecha de entrega",date(f.fecha),194,84,372);
+ add("Gerencia / Broker",f.broker,194,103,372);
+ add("Asesor",f.asesor,194,122,372);
+ add("Comisión",f.comision,194,141,372);
+ add("Nombre completo",f.nombre,194,201,372);
+ add("NSS",f.nss,194,220,372);
+ // The original password row and note remain intact but no credential is populated.
+ add("Número celular",f.celular,194,288,121);
+ add("Teléfono fijo",f.fijo,425,288,141);
+ add("Dirección",f.direccion,194,307,372,20);
+ add("Ocupación",f.ocupacion,194,329,372);
+ add("Referencia 1",f.referencia1,137,409,223);
+ add("Teléfono referencia 1",f.tel1,425,409,141);
+ add("Referencia 2",f.referencia2,137,428,223);
+ add("Teléfono referencia 2",f.tel2,425,428,141);
+ if(f.laboral==="activo")marks.push({x:241.5,y:357});
+ if(f.laboral==="inactivo")marks.push({x:429,y:357});
+ for(const [answer,y] of [[f.cuenta,495],[f.adeudo,513.3],[f.tarjeta,531.3]] as const){
+  if(answer==="no")marks.push({x:229.4,y});
+  if(answer==="si")marks.push({x:312.7,y});
+ }
+ if(f.cuenta==="si"){
+  const types:Record<string,Mark>={"Nómina":{x:356.5,y:513.3},"One":{x:479,y:513.3},"Flexible":{x:356.5,y:531.3},"Premier":{x:479,y:531.3},"Otra":{x:356.5,y:549.3},"Digital":{x:479,y:549.3}};
+  if(f.tipo&&types[f.tipo])marks.push(types[f.tipo]);
+ }
+ add("Especificar otra",f.cuenta==="si"&&f.tipo==="Otra"?f.otra:"",291,560,295);
+ // The original has no saldo/date row. Use its existing comments box, never redraw it.
+ const balance=[f.saldo?.trim()?"Saldo SSV (MXN): "+f.saldo.trim():"",f.fechaSaldo?.trim()?"Consulta: "+date(f.fechaSaldo):""].filter(Boolean).join(" · ");
+ add("Comentarios",[value(f.comentarios),balance].filter(Boolean).join("\n"),45,620,522,28);
+ return {boxes,marks};
 }
-
-function wrap(text:string,font:PDFFont,size:number,width:number):string[]{
- const safe=Array.from(text).map(ch=>{if(ch==="\n")return ch;try{font.encodeText(ch);return ch;}catch{return "?";}}).join("");
+function wrap(text:string,font:PDFFont,size:number,width:number){
  const lines:string[]=[];
- for(const para of safe.split("\n")){
+ for(const para of text.split(/\r?\n/)){
   let line="";
   for(const word of para.split(/\s+/)){
    if(!word)continue;
@@ -56,56 +56,37 @@ function wrap(text:string,font:PDFFont,size:number,width:number):string[]{
   }
   lines.push(line);
  }
- return lines.length?lines:[""];
+ return lines;
 }
-
 export async function generateCompletedChecklistPdf(form:Partial<SsvForm>):Promise<Uint8Array>{
  const {PDFDocument,StandardFonts,rgb}=await import("pdf-lib");
- const pdf=await PDFDocument.create();
- pdf.setTitle("ConCasa - Checklist de trámite - Recuperación SSV");
- pdf.setAuthor("ConCasa");
- const regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
- const navy=rgb(.09,.20,.34),teal=rgb(.055,.44,.42),blue=rgb(.89,.93,.97),mint=rgb(.89,.95,.94),white=rgb(1,1,1);
- const margin=34,W=544,bottom=45;
- let page:PDFPage,y=0;
- function rect(x:number,top:number,w:number,h:number,color:ReturnType<typeof rgb>){page.drawRectangle({x,y:top-h,width:w,height:h,color,borderColor:white,borderWidth:.5});}
- function newPage(){
-  page=pdf.addPage([612,792]);y=758;
-  rect(margin,y,W*.5,34,navy);rect(margin+W*.5,y,W*.5,34,teal);
-  page.drawText("CHECKLIST DE TRÁMITE",{x:margin+10,y:y-22,size:14,font:bold,color:white});
-  const title="RECUPERACIÓN SSV";page.drawText(title,{x:margin+W-10-bold.widthOfTextAtSize(title,11),y:y-21,size:11,font:bold,color:white});
-  page.drawText("ConCasa · Checklist digital · Página "+pdf.getPageCount(),{x:margin,y:25,size:8,font:regular,color:navy});
-  y-=47;
- }
- function heading(title:string){if(!title)return;if(y-46<bottom)newPage();rect(margin,y,W,23,teal);page.drawText(title,{x:margin+(W-bold.widthOfTextAtSize(title,10))/2,y:y-15,size:10,font:bold,color:white});y-=23;}
- newPage();
- for(const section of completedChecklistSections(form)){
-  heading(section.title);
-  for(let index=0;index<section.rows.length;index++){
-   const row=section.rows[index];
-   const widths=row.length===2?[W*.64,W*.36]:[W];
-   const items=row.map((c,i)=>{
-    const width=widths[i],labelWidth=c.label?(row.length===2?(i===0?126:66):184):0;
-    return {width,labelWidth,label:wrap(c.label,bold,9,labelWidth?labelWidth-12:width-12),value:wrap(c.value,regular,10,width-labelWidth-12)};
-   });
-   const maxLines=Math.max(...items.map(i=>Math.max(i.label.length,i.value.length)));
-   let offset=0;
-   while(offset<maxLines){
-    if(y-24<bottom)newPage();
-    const chunk=Math.min(maxLines-offset,Math.max(1,Math.floor((y-bottom-10)/13)));
-    const height=Math.max(23,chunk*13+10);
-    let x=margin;
-    for(const item of items){
-     if(item.labelWidth)rect(x,y,item.labelWidth,height,navy);
-     rect(x+item.labelWidth,y,item.width-item.labelWidth,height,index%2?mint:blue);
-     item.label.slice(offset,offset+chunk).forEach((line,k)=>{if(line&&item.labelWidth)page.drawText(line,{x:x+6,y:y-15-k*13,size:9,font:bold,color:white});});
-     item.value.slice(offset,offset+chunk).forEach((line,k)=>{if(line)page.drawText(line,{x:x+item.labelWidth+6,y:y-15-k*13,size:10,font:regular,color:navy});});
-     x+=item.width;
-    }
-    y-=height;offset+=chunk;
-   }
+ const pdf=await PDFDocument.load(ORIGINAL_CHECKLIST_PDF_BASE64);
+ const page=pdf.getPage(0);
+ const {width,height}=page.getSize();
+ if(pdf.getPageCount()!==1||width!==612||height!==792)throw Error("La plantilla original no coincide con el formato esperado.");
+ const font=await pdf.embedFont(StandardFonts.Helvetica);
+ const ink=rgb(.09,.20,.34);
+ const {boxes,marks}=checklistPlacement(form);
+ for(const box of boxes){
+  if(!box.value)continue;
+  let fitted=false;
+  for(let size=10;size>=6;size-=.5){
+   let lines:string[];
+   try{lines=wrap(box.value,font,size,box.w);}catch{throw Error("Revisa los caracteres del campo "+box.label+".");}
+   const leading=size*1.15;
+   const total=lines.length*leading;
+   if(total>box.h-1)continue;
+   const top=box.y+(box.h-total)/2;
+   lines.forEach((line,i)=>{if(line)page.drawText(line,{x:box.x,y:height-top-size-i*leading,size,font,color:ink});});
+   fitted=true;break;
   }
-  y-=12;
+  if(!fitted)throw Error("El campo "+box.label+" no cabe en el formato original. Acorta el texto para evitar que se corte.");
  }
+ for(const mark of marks){
+  const y=height-mark.y;
+  page.drawLine({start:{x:mark.x-2.2,y:y-.1},end:{x:mark.x-.6,y:y-1.9},thickness:1,color:ink});
+  page.drawLine({start:{x:mark.x-.6,y:y-1.9},end:{x:mark.x+2.6,y:y+2.1},thickness:1,color:ink});
+ }
+ pdf.setTitle("ConCasa - Checklist de trámite - Recuperación SSV");
  return pdf.save();
 }
