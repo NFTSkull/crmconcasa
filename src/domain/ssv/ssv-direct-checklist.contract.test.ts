@@ -120,3 +120,16 @@ test("all fields and file selection are available before the first explicit save
  assert.match(editor,/stagedOnly\?"Preparar PDF"/);
  assert.doesNotMatch(editor,/activationRequired|Confirmar y preparar/);
 });
+
+test("send snapshots persisted checklist fields before transitioning to review",()=>{
+ const save=source.slice(source.indexOf(" async function save("),source.indexOf(" async function download("));
+ assert.match(save,/savedForm=\{\.\.\.EMPTY_SSV,\.\.\.r\.data\.datos,asesor:r\.data\.asesor_nombre\}/);
+ assert.match(save,/if\(send\)\{\s+const \{generateCompletedChecklistPdf\}/);
+ assert.match(save,/generateCompletedChecklistPdf\(savedForm\)/);
+ assert.match(save,/files\.push\(\{tipo:"checklist",file,\.\.\.await verifyFile/);
+ assert.ok(save.indexOf("generateCompletedChecklistPdf(savedForm)")<save.indexOf('.from("ssv-documentos").upload('));
+ assert.ok(save.indexOf('.from("ssv_documentos").insert(')<save.indexOf('.update({estado:"en_revision"})'));
+ assert.match(source,/<SsvChecklistPreview form=\{form\}/);
+ assert.match(source,/<SsvPrivatePreview path=\{checklistSnapshot.storage_path\}/);
+ assert.match(source,/queueFile\(tipo:DocId,file:File\)[\s\S]*?tipo==="checklist"/);
+});
