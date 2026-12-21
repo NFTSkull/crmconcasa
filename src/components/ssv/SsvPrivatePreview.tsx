@@ -4,7 +4,7 @@ import {supabaseBrowser} from "@/lib/supabaseBrowser";
 
 /** Private objects are fetched under the current session's Storage policies.
  * Never generate a public or shareable URL. Release the local URL on close. */
-export function SsvPrivatePreview({path,name,mime}:{path:string;name:string;mime:string}){
+export function SsvPrivatePreview({path,name,mime,label="Ver archivo"}:{path:string;name:string;mime:string;label?:string}){
  const dialog=useRef<HTMLDialogElement>(null);
  const [open,setOpen]=useState(false);
  const [url,setUrl]=useState("");
@@ -30,7 +30,7 @@ export function SsvPrivatePreview({path,name,mime}:{path:string;name:string;mime
  function close(){dialog.current?.close();setOpen(false);setUrl("");}
  if(!supported)return null;
  return <>
-  <button type="button" onClick={show} className="text-xs font-semibold text-teal-800 underline underline-offset-2">Ver archivo</button>
+  <button type="button" onClick={show} className="text-xs font-semibold text-teal-800 underline underline-offset-2">{label}</button>
   <dialog ref={dialog} onClose={()=>{setOpen(false);setUrl("");}} className="m-auto w-[min(94vw,960px)] max-w-none rounded-xl border border-slate-200 bg-white p-0 shadow-xl backdrop:bg-slate-950/50" aria-label={"Vista previa: "+name}>
    <div className="flex items-center justify-between gap-3 border-b border-slate-200 p-4"><p className="min-w-0 truncate text-sm font-semibold text-slate-900" title={name}>{name}</p><button type="button" className="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold" onClick={close}>Cerrar</button></div>
    <div className="p-3 sm:p-4">
@@ -39,3 +39,4 @@ export function SsvPrivatePreview({path,name,mime}:{path:string;name:string;mime
   </dialog>
  </>;
 }
+

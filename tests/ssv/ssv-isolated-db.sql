@@ -13,7 +13,13 @@ insert into public.profiles values
  ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','two@example.invalid','Asesor 2','asesor',true),
  ('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','admin@example.invalid','Admin 1','super_admin',true),
  ('20000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000002','admin2@example.invalid','Admin 2','super_admin',true),
- ('20000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000001','inactive@example.invalid','Inactivo','asesor',false);
+ ('20000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000001','inactive@example.invalid','Inactivo','asesor',false),
+ ('20000000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000001','mesa1@example.invalid','Mesa interna','mesa_interno',true),
+ ('20000000-0000-0000-0000-000000000007','10000000-0000-0000-0000-000000000001','mesa2@example.invalid','Mesa externa','mesa_externo',true),
+ ('20000000-0000-0000-0000-000000000008','10000000-0000-0000-0000-000000000001','mesa3@example.invalid','Admin Mesa','mesa_admin',true),
+ ('20000000-0000-0000-0000-000000000009','10000000-0000-0000-0000-000000000002','mesa4@example.invalid','Otra organización','mesa_admin',true),
+ ('20000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000001','mesa5@example.invalid','Mesa inactiva','mesa_interno',false),
+ ('20000000-0000-0000-0000-000000000011','10000000-0000-0000-0000-000000000001','editor@example.invalid','Editor','editor',true);
 alter table public.profiles enable row level security;
 grant select on public.profiles to authenticated;
 create policy own_profile on public.profiles for select to authenticated using(id=auth.uid());
@@ -104,18 +110,50 @@ update public.ssv_expedientes set estado='en_revision';
 do $$begin if (select estado from public.ssv_expedientes)<>'en_revision' then raise exception 'submission failed'; end if;
  update public.ssv_expedientes set datos='{}'; if found then raise exception 'advisor modified submitted case'; end if;
 end$$;
-select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000003',false);
+reset role;
+\ir ../../supabase/migrations/20261221151500_ssv_mesa_control_inbox.sql
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000006',false);
 do $$begin
- if (select count(*) from public.ssv_documentos where tipo='checklist' and nombre_original='ConCasa_Checklist_SSV_Integrado.pdf')<>1 then raise exception 'admin cannot see generated checklist'; end if;
- if (select count(*) from storage.objects where split_part(name,'/',2)='checklist')<>1 then raise exception 'admin cannot read generated checklist object'; end if;
+ if (select count(*) from public.ssv_documentos where tipo='checklist' and nombre_original='ConCasa_Checklist_SSV_Integrado.pdf')<>1 then raise exception 'Mesa cannot see previously submitted generated checklist'; end if;
+ if (select count(*) from storage.objects where split_part(name,'/',2)='checklist')<>1 then raise exception 'Mesa cannot read previously submitted generated checklist object'; end if;
 end$$;
+do $$begin
+ begin
+  update public.ssv_expedientes set datos=datos||'{"nombre":"Manipulado"}'::jsonb;
+  raise exception 'Mesa altered case data';
+ exception when others then if sqlerrm<>'Cambio de Mesa de Control no permitido' then raise; end if; end;
+ begin
+  update public.ssv_expedientes set estado='correccion';
+  raise exception 'Mesa corrected without reason';
+ exception when others then if sqlerrm<>'Escribe el motivo de corrección' then raise; end if; end;
+end$$;
+-- All three Mesa roles share the same original case and stored checklist.
+do $$declare v text; begin
+ foreach v in array array['007','008'] loop
+  perform set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000'||v,false);
+  if (select count(*) from public.ssv_expedientes)<>1 or (select count(*) from public.ssv_documentos where tipo='checklist')<>1 or (select count(*) from storage.objects where split_part(name,'/',2)='checklist')<>1 then raise exception 'Mesa shared inbox not visible: %',v; end if;
+ end loop;
+ foreach v in array array['002','003','004','005','009','010','011'] loop
+  perform set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000'||v,false);
+  if exists(select 1 from public.ssv_expedientes) or exists(select 1 from public.ssv_documentos) or exists(select 1 from storage.objects) then raise exception 'Unauthorized access: %',v; end if;
+ end loop;
+end$$;
+select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000006',false);
 update public.ssv_expedientes set estado='correccion',observaciones_admin='Replace scan';
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
 do $$begin if (select estado from public.ssv_expedientes)<>'correccion' then raise exception 'correction not visible'; end if; end$$;
 update public.ssv_expedientes set estado='en_revision';
-select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000003',false);
+select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000008',false);
 update public.ssv_expedientes set estado='integrado',observaciones_admin='Reviewed';
 do $$begin if (select estado from public.ssv_expedientes)<>'integrado' then raise exception 'review failed'; end if; end$$;
+select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
+insert into public.ssv_expedientes(organization_id,asesor_id,asesor_nombre,datos,consentimiento)
+values('10000000-0000-0000-0000-000000000001',auth.uid(),'ignored','{"nombre":"Borrador privado"}',true);
+select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000007',false);
+do $$begin
+ if (select count(*) from public.ssv_expedientes)<>1 or exists(select 1 from public.ssv_expedientes where estado='borrador') then raise exception 'Mesa saw a private draft'; end if;
+end$$;
 reset role;
 set role anon;
 do $$begin
@@ -126,3 +164,4 @@ do $$begin
 end$$;
 reset role;
 select 'SSV DB authorization, uploads metadata and state transition contracts passed' as result;
+

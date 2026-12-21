@@ -1,7 +1,7 @@
 name: SSV real intake validation
 on:
   push:
-    branches: [fix/ssv-real-document-intake, fix/ssv-direct-checklist, fix/ssv-document-guidance, fix/ssv-digital-checklist, feat/ssv-inline-form-editor, fix/ssv-consultant-editor-ux, fix/ssv-persistent-autosave, feat/ssv-main-inbox, fix/ssv-no-entry-popup, feat/ssv-checklist-ux, fix/ssv-compact-authorization, fix/ssv-instant-checklist, perf/ssv-inline-dashboard-entry, fix/ssv-document-capture-access, fix/ssv-free-capture, feat/ssv-completed-checklist-pdf, feat/ssv-presential-privacy, feat/ssv-simple-complete-package, feat/ssv-original-signature-forms, fix/ssv-remove-afore-links, fix/ssv-return-dashboard, feat/ssv-resume-autosave-drafts]
+    branches: [fix/ssv-real-document-intake, fix/ssv-direct-checklist, fix/ssv-document-guidance, fix/ssv-digital-checklist, feat/ssv-inline-form-editor, fix/ssv-consultant-editor-ux, fix/ssv-persistent-autosave, feat/ssv-main-inbox, fix/ssv-no-entry-popup, feat/ssv-checklist-ux, fix/ssv-compact-authorization, fix/ssv-instant-checklist, perf/ssv-inline-dashboard-entry, fix/ssv-document-capture-access, fix/ssv-free-capture, feat/ssv-completed-checklist-pdf, feat/ssv-presential-privacy, feat/ssv-simple-complete-package, feat/ssv-original-signature-forms, fix/ssv-remove-afore-links, fix/ssv-return-dashboard, feat/ssv-resume-autosave-drafts, feat/ssv-mesa-control-inbox]
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,3 +45,4 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy
           NEXT_PUBLIC_SSV_PREVIEW_ENABLED: 'true'
         run: npm run build
+
