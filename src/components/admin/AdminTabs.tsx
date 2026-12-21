@@ -92,9 +92,6 @@ export function AdminTabs({ active, onChange }: AdminTabsProps) {
           })}
         </div>
 
-        {process.env.NEXT_PUBLIC_SSV_PREVIEW_ENABLED === "true" && (
-          <Link href="/admin/ssv" className="whitespace-nowrap border-b-2 border-transparent px-4 py-3 text-sm font-semibold text-teal-800 hover:bg-teal-50">Recuperación SSV</Link>
-        )}
         <Link
           href="/admin/agenda"
           className="whitespace-nowrap border-b-2 border-transparent px-4 py-3 text-sm font-medium text-slate-500 outline-none transition hover:border-slate-300 hover:text-slate-800 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-1"
@@ -105,3 +102,4 @@ export function AdminTabs({ active, onChange }: AdminTabsProps) {
     </nav>
   );
 }
+

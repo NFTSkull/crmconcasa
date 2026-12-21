@@ -134,7 +134,7 @@ test("send snapshots persisted checklist fields before transitioning to review",
  assert.match(source,/queueFile\(tipo:DocId,file:File\)[\s\S]*?tipo==="checklist"/);
 });
 
-test("both signed forms use originals and require physical signatures",()=>{const original=readFileSync("src/components/ssv/SsvOriginalSignature.tsx","utf8");assert.match(original,/Firma presencial obligatoria/);assert.match(original,/Aviso_Privacidad_Original_REFERENCIA.pdf/);assert.match(original,/Carta_Compromiso_Original.pdf/);assert.match(original,/No firmar hasta su aprobación/);assert.match(source,/Subir PDF firmado/);assert.match(source,/Admin recibe el checklist original lleno/);assert.doesNotMatch(source,/<SsvInlineEditor/);});
+test("both signed forms use originals and require physical signatures",()=>{const original=readFileSync("src/components/ssv/SsvOriginalSignature.tsx","utf8");assert.match(original,/Firma presencial obligatoria/);assert.match(original,/Aviso_Privacidad_Original_REFERENCIA.pdf/);assert.match(original,/Carta_Compromiso_Original.pdf/);assert.match(original,/No firmar hasta su aprobación/);assert.match(source,/Subir PDF firmado/);assert.match(source,/Mesa de Control recibe el checklist original lleno/);assert.doesNotMatch(source,/<SsvInlineEditor/);});
 
 test("complete first send avoids a separate save and admin package is restricted",()=>{
  assert.match(source,/onClick=\{\(\)=>void save\(true,undefined,true\)\}/);
@@ -147,7 +147,7 @@ test("complete first send avoids a separate save and admin package is restricted
 
 test("both return actions share the same guarded exit; no forced consent or silent discard",()=>{
  assert.match(source,/void closeDetail\("crm"\)/);
- assert.match(source,/onClick=\{\(\)=>void closeDetail\(\)\}>Mis expedientes/);
+ assert.match(source,/onClick=\{\(\)=>void closeDetail\(\)\}>\{admin\?"Volver a la bandeja":"Mis expedientes"\}/);
  assert.match(source,/if\(needsAuthorization&&decision==="ask"\)\{offerExit\(destination\);return false;\}/);
  assert.match(source,/await save\(false,undefined,decision==="save"&&needsAuthorization\)/);
  assert.match(source,/closeDetail\(exitIntent,"discard"\)/);
@@ -178,4 +178,24 @@ test("SSV resumes the latest saved draft and queries its files only",()=>{
  assert.match(dashboard,/draftRequest=\{ssvDraftRequest\}/);
  assert.match(dashboard,/onNew=\{newSsvCapture\} onOpen=\{openSsvDraft\}/);
  assert.match(inbox,/event\.preventDefault\(\);onOpen\(r\.id\)/);
+});
+
+
+test("SSV destination is a shared Mesa inbox, not super admin",()=>{
+ const mesa=readFileSync("src/app/mesa-control/page.tsx","utf8");
+ const page=readFileSync("src/app/mesa-control/ssv/page.tsx","utf8");
+ const old=readFileSync("src/app/admin/ssv/page.tsx","utf8");
+ const adminTabs=readFileSync("src/components/admin/AdminTabs.tsx","utf8");
+ assert.match(mesa,/href="\/mesa-control\/ssv"/);
+ assert.match(mesa,/Subcuenta de vivienda/);
+ assert.match(page,/initialMode="mesa"/);
+ assert.match(old,/redirect\("\/admin"\)/);
+ assert.doesNotMatch(adminTabs,/\/admin\/ssv/);
+ assert.match(source,/currentUser\?\.role==="mesa_control"/);
+ assert.match(source,/\["mesa_admin","mesa_interno","mesa_externo"\]/);
+ assert.doesNotMatch(source,/super_admin/);
+ assert.match(source,/Ver checklist PDF/);
+ assert.match(source,/Enviar expediente a Mesa de Control/);
+ assert.match(source,/status!=="borrador"/);
+ assert.match(source,/\.eq\("updated_at",c.updated_at\)/);
 });

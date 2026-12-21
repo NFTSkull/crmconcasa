@@ -1730,6 +1730,15 @@ export default function MesaControlPage() {
       </header>
 
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-5">
+        {process.env.NEXT_PUBLIC_SSV_PREVIEW_ENABLED === "true" && currentUser.role === "mesa_control" && dataSupabase && (
+          <nav aria-label="Bandejas de Mesa de Control" className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+            <span aria-current="page" className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Bandeja operativa</span>
+            <Link href="/mesa-control/ssv" className="inline-flex items-center gap-2 rounded-lg border border-teal-200 bg-white px-4 py-2 text-sm font-semibold text-teal-900 transition hover:bg-teal-50 focus-visible:ring-2 focus-visible:ring-teal-600">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden><path d="M3 10 12 3l9 7v10H3z"/><path d="M9 20v-7h6v7"/></svg>
+              Subcuenta de vivienda
+            </Link>
+          </nav>
+        )}
         {hasAlertMessage(listError) ? (
           <p
             role="alert"
@@ -2772,3 +2781,4 @@ export default function MesaControlPage() {
     </div>
   );
 }
+

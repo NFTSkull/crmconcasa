@@ -1,3 +1,3 @@
-import SsvWorkspace from "@/components/ssv/SsvWorkspace";
+import {redirect} from "next/navigation";
 
-export default function SsvPage(){return <SsvWorkspace initialMode="admin"/>;}
+export default function LegacyAdminSsvPage(){redirect("/admin");}
