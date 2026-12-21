@@ -111,7 +111,7 @@ do $$begin if (select estado from public.ssv_expedientes)<>'en_revision' then ra
  update public.ssv_expedientes set datos='{}'; if found then raise exception 'advisor modified submitted case'; end if;
 end$$;
 reset role;
-\ir ../../supabase/migrations/20261221151500_ssv_mesa_control_inbox.sql
+\ir ../../supabase/migrations/20261221212043_ssv_mesa_control_inbox.sql
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000006',false);
 do $$begin
