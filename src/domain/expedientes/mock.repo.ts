@@ -717,7 +717,9 @@ export class MockExpedientesRepo implements ExpedientesRepo {
     const nssNorm = nss.replace(/\D/g, "");
     const sessionEmail = readMockSessionAsesorEmail();
     const me = String(sessionEmail ?? "").trim().toLowerCase();
+    const esSubcuenta = (value: string) => value.trim().toLowerCase() === "subcuenta";
     const isActivo = (e: (typeof all)[number]) =>
+      esSubcuenta(String(e.base.programa ?? "")) === esSubcuenta(programa) &&
       e.base.nss.replace(/\D/g, "") === nssNorm &&
       e.operativo.cicloEstado !== "cancelado" &&
       (e.operativo.cicloEstado == null || e.operativo.cicloEstado === "activo");
@@ -1729,4 +1731,5 @@ export class MockExpedientesRepo implements ExpedientesRepo {
     );
   }
 }
+
 
