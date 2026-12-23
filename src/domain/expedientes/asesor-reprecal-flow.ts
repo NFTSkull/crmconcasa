@@ -4,6 +4,7 @@ import {
   MSG_NSS_AMBIGUOUS,
   MSG_NSS_CHANGE_PROGRAMA,
   MSG_NSS_OTHER_ASESOR,
+  MSG_NSS_SSV_DOCUMENTED,
   MSG_NSS_OWN_MESA_REPRECAL,
   MSG_NSS_PROGRAMA_MISMATCH,
   type NssPrecalGateResult,
@@ -46,6 +47,7 @@ export function isSameProgramaUi(
 export function opcionesCambioPrograma(
   programaVigenteUi: string,
 ): CambiarProgramaOption[] {
+  if (mapProgramaUiToDb(programaVigenteUi) === "subcuenta") return [];
   return CAMBIAR_PROGRAMA_OPTIONS.filter(
     (opt) => !isSameProgramaUi(programaVigenteUi, opt),
   );
@@ -57,6 +59,8 @@ export function messageForUnexpectedGateFromDetalle(
   switch (status) {
     case "ok_create":
       return "No se pudo reutilizar este expediente para precalificación. Recarga la página o contacta a soporte.";
+    case "blocked_ssv_documented":
+      return MSG_NSS_SSV_DOCUMENTED;
     case "blocked_other_asesor":
       return MSG_NSS_OTHER_ASESOR;
     case "blocked_ambiguous":
@@ -85,6 +89,9 @@ export function validateGateForDetalleReprecal(input: {
   const expectedStatus: NssPrecalGateStatus =
     mode === "same_programa" ? "reprecal_own_mesa" : "reprecal_change_programa";
 
+  if (gate.status === "blocked_ssv_documented") {
+    return MSG_NSS_SSV_DOCUMENTED;
+  }
   if (gate.status === "blocked_other_asesor") {
     return "Este NSS pertenece a un expediente de otro asesor.";
   }
@@ -122,3 +129,4 @@ export const MSG_NUEVA_EXISTING_ACTIVE_OPEN_DETALLE =
 export function messageForNuevaExistingActiveExpediente(): string {
   return MSG_NUEVA_EXISTING_ACTIVE_OPEN_DETALLE;
 }
+

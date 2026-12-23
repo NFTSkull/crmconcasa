@@ -234,6 +234,12 @@ describe("P181 /asesor/nueva reprecal propio", () => {
     assert.equal(d.action, "create");
   });
 
+  it("Subcuenta con documentos no permite duplicar; NSS libre en Subcuenta sí crea", () => {
+    const message = "Este NSS ya tiene documentación cargada en Subcuenta de vivienda.";
+    assert.deepEqual(decideNuevaAfterGate(gate({ status: "blocked_ssv_documented", message })), { action: "blocked", message });
+    assert.equal(decideNuevaAfterGate(gate({ status: "ok_create", programa: "subcuenta" })).action, "create");
+  });
+
   it("G) other post-Mesa blocked_other_asesor → 0 create 0 iniciar", async () => {
     const d = decideNuevaAfterGate(
       gate({
@@ -333,3 +339,4 @@ describe("P181 /asesor/nueva reprecal propio", () => {
     assert.equal(payload.idempotency_key, a);
   });
 });
+

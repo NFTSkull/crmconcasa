@@ -1,7 +1,7 @@
 name: SSV real intake validation
 on:
   push:
-    branches: [fix/ssv-real-document-intake, fix/ssv-direct-checklist, fix/ssv-document-guidance, fix/ssv-digital-checklist, feat/ssv-inline-form-editor, fix/ssv-consultant-editor-ux, fix/ssv-persistent-autosave, feat/ssv-main-inbox, fix/ssv-no-entry-popup, feat/ssv-checklist-ux, fix/ssv-compact-authorization, fix/ssv-instant-checklist, perf/ssv-inline-dashboard-entry, fix/ssv-document-capture-access, fix/ssv-free-capture, feat/ssv-completed-checklist-pdf, feat/ssv-presential-privacy, feat/ssv-simple-complete-package, feat/ssv-original-signature-forms, fix/ssv-remove-afore-links, fix/ssv-return-dashboard, feat/ssv-resume-autosave-drafts, feat/ssv-mesa-control-inbox]
+    branches: [fix/ssv-real-document-intake, fix/ssv-direct-checklist, fix/ssv-document-guidance, fix/ssv-digital-checklist, feat/ssv-inline-form-editor, fix/ssv-consultant-editor-ux, fix/ssv-persistent-autosave, feat/ssv-main-inbox, fix/ssv-no-entry-popup, feat/ssv-checklist-ux, fix/ssv-compact-authorization, fix/ssv-instant-checklist, perf/ssv-inline-dashboard-entry, fix/ssv-document-capture-access, fix/ssv-free-capture, feat/ssv-completed-checklist-pdf, feat/ssv-presential-privacy, feat/ssv-simple-complete-package, feat/ssv-original-signature-forms, fix/ssv-remove-afore-links, fix/ssv-return-dashboard, feat/ssv-resume-autosave-drafts, feat/ssv-mesa-control-inbox, fix/ssv-independent-nss-precal]
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,12 +30,18 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d ssv_test -v ON_ERROR_STOP=1 -f tests/ssv/ssv-isolated-db.sql
+      - name: Verify NSS isolation in a separate PostgreSQL database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres nss_gate_test
+          psql -h localhost -U postgres -d nss_gate_test -v ON_ERROR_STOP=1 -f tests/ssv/nss-precal-programa-isolated-db.sql
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npx --no-install tsx --test src/domain/ssv/*.test.ts src/domain/casas/*.test.ts src/lib/adminUxTabs.test.ts
+      - run: npx --no-install tsx --test src/domain/ssv/*.test.ts src/domain/casas/*.test.ts src/lib/adminUxTabs.test.ts src/domain/expedientes/nss-precal-gate.test.ts src/domain/expedientes/asesor-nueva-reprecal.test.ts src/domain/expedientes/asesor-reprecal-flow.test.ts
       - name: Build with no production credentials
         env:
           NEXT_TELEMETRY_DISABLED: '1'

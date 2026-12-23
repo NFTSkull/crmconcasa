@@ -68,17 +68,14 @@ describe("asesor-reprecal-flow P164/P169 UI", () => {
     );
   });
 
-  it("opciones cambio: Mejoravit/Compro; excluye vigente; subcuenta puede elegir ambas", () => {
+  it("opciones cambio: Mejoravit/Compro; excluye vigente; subcuenta independiente", () => {
     assert.deepEqual([...CAMBIAR_PROGRAMA_OPTIONS], [
       "Mejoravit",
       "Compro tu casa",
     ]);
     assert.deepEqual(opcionesCambioPrograma("Mejoravit"), ["Compro tu casa"]);
     assert.deepEqual(opcionesCambioPrograma("Compro tu casa"), ["Mejoravit"]);
-    assert.deepEqual(opcionesCambioPrograma("Subcuenta"), [
-      "Mejoravit",
-      "Compro tu casa",
-    ]);
+    assert.deepEqual(opcionesCambioPrograma("Subcuenta"), []);
     assert.equal(isSameProgramaUi("Mejoravit", "mejoravit"), true);
     assert.equal(isSameProgramaUi("Mejoravit", "Compro tu casa"), false);
   });
@@ -193,3 +190,4 @@ describe("asesor-reprecal-flow P164/P169 UI", () => {
     assert.notEqual(a, b);
   });
 });
+

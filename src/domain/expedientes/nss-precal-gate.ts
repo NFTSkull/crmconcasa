@@ -15,6 +15,7 @@ export const nssPrecalGateStatusSchema = z.enum([
   "reprecal_own_mesa",
   "reprecal_change_programa",
   "blocked_other_asesor",
+  "blocked_ssv_documented",
   "blocked_ambiguous",
   /** Legacy P155; el gate P168/P169 ya no lo emite para dueño elegible. */
   "blocked_programa_mismatch",
@@ -69,6 +70,9 @@ export const MSG_NSS_OWN_MESA_REPRECAL =
 export const MSG_NSS_CHANGE_PROGRAMA =
   "Puedes solicitar cambio de programa sobre el mismo expediente. El programa y monto vigentes no cambian hasta que el Editor apruebe.";
 
+export const MSG_NSS_SSV_DOCUMENTED =
+  "Este NSS ya tiene documentación cargada en Subcuenta de vivienda. Continúa con el expediente existente; no se puede crear otra precalificación de Subcuenta.";
+
 export const MSG_NSS_OTHER_ASESOR =
   "Este NSS ya tiene un expediente activo asignado a otro asesor.";
 
@@ -91,6 +95,8 @@ export function messageForNssPrecalGateStatus(
       return MSG_NSS_OWN_MESA_REPRECAL;
     case "reprecal_change_programa":
       return MSG_NSS_CHANGE_PROGRAMA;
+    case "blocked_ssv_documented":
+      return MSG_NSS_SSV_DOCUMENTED;
     case "blocked_other_asesor":
       return MSG_NSS_OTHER_ASESOR;
     case "blocked_ambiguous":
@@ -110,6 +116,7 @@ export function isNssPrecalGateBlocked(
   status: NssPrecalGateStatus,
 ): boolean {
   return (
+    status === "blocked_ssv_documented" ||
     status === "blocked_other_asesor" ||
     status === "blocked_ambiguous" ||
     status === "blocked_programa_mismatch"
@@ -124,3 +131,4 @@ export function isNssPrecalGateReprecalAllowed(
     status === "reprecal_own_mesa" || status === "reprecal_change_programa"
   );
 }
+

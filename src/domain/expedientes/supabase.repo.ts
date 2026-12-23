@@ -60,6 +60,7 @@ import {
   type IniciarReprecalificacionResult,
   type NssPrecalGateResult,
 } from "./nss-precal-gate";
+import { MSG_NSS_SSV_DOCUMENTED } from "./nss-precal-gate";
 import { ExpedientesSupabaseError } from "./supabase.error";
 import {
   mapEnviarMesaFiscalHttpError,
@@ -262,6 +263,10 @@ function mapCreateExpedienteRpcError(error: {
 }): ExpedientesSupabaseError {
   const msg = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
 
+  if (msg.includes("documentación cargada en subcuenta") || msg.includes("blocked_ssv_documented")) {
+    return new ExpedientesSupabaseError(MSG_NSS_SSV_DOCUMENTED);
+  }
+
   if (
     msg.includes("asignado a otro asesor") ||
     msg.includes("blocked_other_asesor")
@@ -334,6 +339,10 @@ function mapReprecalificacionRpcError(error: {
 }): ExpedientesSupabaseError {
   const raw = `${error.message ?? ""} ${error.details ?? ""}`.trim();
   const msg = raw.toLowerCase();
+
+  if (msg.includes("documentación cargada en subcuenta") || msg.includes("blocked_ssv_documented")) {
+    return new ExpedientesSupabaseError(MSG_NSS_SSV_DOCUMENTED);
+  }
 
   if (msg.includes("asignado a otro asesor")) {
     return new ExpedientesSupabaseError(
@@ -1956,3 +1965,4 @@ export class SupabaseExpedientesRepo implements ExpedientesRepo {
     return child;
   }
 }
+

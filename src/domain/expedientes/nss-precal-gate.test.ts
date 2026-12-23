@@ -6,6 +6,7 @@ import {
   MSG_NSS_AMBIGUOUS,
   MSG_NSS_CHANGE_PROGRAMA,
   MSG_NSS_OTHER_ASESOR,
+  MSG_NSS_SSV_DOCUMENTED,
   MSG_NSS_OWN_MESA_REPRECAL,
   MSG_NSS_PROGRAMA_MISMATCH,
   iniciarReprecalificacionResultSchema,
@@ -75,6 +76,13 @@ describe("nss-precal-gate P155/P164", () => {
       messageForNssPrecalGateStatus("reprecal_change_programa"),
       MSG_NSS_CHANGE_PROGRAMA,
     );
+  });
+
+  it("Subcuenta documentada: mensaje específico y no permite reprecalificar", () => {
+    const result = nssPrecalGateResultSchema.parse({ status: "blocked_ssv_documented", message: MSG_NSS_SSV_DOCUMENTED });
+    assert.equal(isNssPrecalGateBlocked(result.status), true);
+    assert.equal(isNssPrecalGateReprecalAllowed(result.status), false);
+    assert.equal(messageForNssPrecalGateStatus(result.status), MSG_NSS_SSV_DOCUMENTED);
   });
 
   it("isNssPrecalGateBlocked", () => {
@@ -170,3 +178,4 @@ describe("nss-precal-gate P155/P164", () => {
     assert.equal(change.programa_solicitado, "compro_tu_casa");
   });
 });
+
