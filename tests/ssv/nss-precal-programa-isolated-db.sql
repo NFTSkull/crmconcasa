@@ -28,7 +28,7 @@ CREATE FUNCTION public.nss_bloqueado_en_mesa(uuid,text,public.programa,uuid) RET
   SELECT EXISTS(SELECT 1 FROM public.expedientes e WHERE e.organization_id=$1 AND e.nss=$2 AND e.programa=$3 AND e.submitted_to_mesa AND e.ciclo_estado='activo' AND e.deleted_at IS NULL AND ($4 IS NULL OR e.id<>$4))
 $$;
 CREATE FUNCTION public.log_action(uuid,uuid,public.app_role,text,text,uuid,jsonb) RETURNS void LANGUAGE plpgsql AS $$ BEGIN RETURN; END $$;
-\ir ../../supabase/migrations/20261223073600_ssv_independent_nss_precal.sql
+\ir ../../supabase/migrations/20261223134331_ssv_independent_nss_precal.sql
 CREATE FUNCTION public.assert_status(n text,p public.programa,expected text) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE actual jsonb;
 BEGIN
